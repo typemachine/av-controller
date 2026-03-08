@@ -1,0 +1,80 @@
+{
+  "anthem": {
+    "host": "192.168.1.165",
+    "port": 14999,
+    "name": "Anthem MRX 540"
+  },
+  "mda": {
+    "host": "192.168.1.216",
+    "port": 14999,
+    "name": "MartinLogan MDA-8"
+  },
+  "zoneNames": {
+    "1": "Kitchen",
+    "2": "Zone 2",
+    "3": "Deck",
+    "4": "Zone 4",
+    "5": "Zone 5",
+    "6": "Zone 6",
+    "7": "Zone 7",
+    "8": "Zone 8"
+  },
+  "hiddenZones": [
+    2,
+    4
+  ],
+  "customZones": [
+    {
+      "id": "cz_1772741905561",
+      "name": "Deck Party",
+      "members": [
+        {
+          "device": "mda",
+          "zone": 1
+        },
+        {
+          "device": "mda",
+          "zone": 3
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "id": "preset_1772744470039",
+      "name": "Farts",
+      "zones": [
+        {
+          "device": "anthem",
+          "muted": false,
+          "volume": -59
+        },
+        {
+          "device": "mda",
+          "muted": false,
+          "volume": 25,
+          "zone": 1
+        }
+      ]
+    },
+    {
+      "id": "preset_1772744657522",
+      "name": "Cooking",
+      "zones": [
+        {
+          "device": "mda",
+          "power": true,
+          "muted": false,
+          "volume": 32,
+          "zone": 1
+        },
+        {
+          "device": "anthem",
+          "power": true,
+          "muted": true,
+          "volume": -53
+        }
+      ]
+    }
+  ]
+}

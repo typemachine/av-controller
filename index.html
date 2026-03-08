@@ -1,0 +1,1739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AV Controller</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@200;300;400;600&display=swap" />
+<style>
+@font-face {
+  font-family: 'Matter';
+  src: url('Matter-Regular.woff2') format('woff2'),
+       url('Matter-Regular.woff')  format('woff');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg0:        #0f0f14;
+  --bg1:        #0f0f14;
+  --bg2:        #161620;
+  --bg3:        #1e1e2c;
+  --border:     #2a2a3d;
+  --amber:      #e8a838;
+  --amber-dim:  #7a5418;
+  --amber-glow: rgba(232,168,56,0.18);
+  --cyan:       #38c8e8;
+  --cyan-dim:   #184878;
+  --red:        #e84038;
+  --green:      #38e878;
+  --text1:      #e8e8f0;
+  --text2:      #8888aa;
+  --text3:      #44445a;
+  --mono:       'Share Tech Mono', monospace;
+  --head:       'Matter', sans-serif;
+  --body:       'Barlow Condensed', sans-serif;
+}
+
+html { font-size: 14px; }
+
+body {
+  background: var(--bg0);
+  color: var(--text1);
+  font-family: var(--body);
+  font-weight: 300;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none; z-index: 999; opacity: 0.5;
+}
+
+#app { max-width: 1200px; margin: 0 auto; padding: 0 20px 60px; }
+
+/* ── Header ────────────────────────────────────────────────────────────────── */
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 22px 0 18px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 24px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.logo { display: flex; align-items: center; gap: 14px; }
+.logo-mark {
+  width: 38px; height: 38px;
+  border: 2px solid var(--amber); border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 12px var(--amber-glow), inset 0 0 8px rgba(232,168,56,0.08);
+  flex-shrink: 0;
+}
+.logo-mark svg { width: 20px; height: 20px; fill: var(--amber); }
+.logo-text h1 { font-family: var(--head); font-size: 1.5rem; font-weight: 600; letter-spacing: 0.08em; line-height: 1; }
+.logo-text span { font-family: var(--mono); font-size: 0.68rem; color: var(--text2); letter-spacing: 0.12em; }
+
+.header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.status-group { display: flex; align-items: center; gap: 12px; }
+.device-pill {
+  display: flex; align-items: center; gap: 6px;
+  font-family: var(--mono); font-size: 0.68rem; color: var(--text3);
+  padding: 4px 10px; border: 1px solid var(--border); border-radius: 20px;
+  background: var(--bg2); transition: all .3s;
+}
+.device-pill.connected { color: var(--green); border-color: rgba(56,232,120,0.3); }
+.device-pill.error     { color: var(--red);   border-color: rgba(232,64,56,0.3); }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text3); flex-shrink: 0; transition: background .3s, box-shadow .3s; }
+.dot.connected { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.dot.error     { background: var(--red);   box-shadow: 0 0 6px var(--red); }
+
+.viewers-badge { font-family: var(--mono); font-size: 0.65rem; color: var(--text3); }
+
+.icon-btn {
+  display: flex; align-items: center; gap: 6px;
+  padding: 7px 14px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--bg2);
+  font-family: var(--mono); font-size: 0.68rem; color: var(--text2);
+  cursor: pointer; transition: all .2s; letter-spacing: 0.08em; white-space: nowrap;
+}
+.icon-btn svg { width: 13px; height: 13px; fill: currentColor; opacity: 0.7; }
+.icon-btn:hover { border-color: var(--amber-dim); color: var(--text1); }
+.icon-btn.active { border-color: var(--amber-dim); color: var(--amber); background: var(--amber-glow); }
+
+/* ── Console ───────────────────────────────────────────────────────────────── */
+.console-wrap {
+  background: var(--bg1); border: 1px solid var(--border); border-radius: 10px;
+  overflow: hidden; margin-bottom: 24px; display: none;
+}
+.console-wrap.open { display: block; }
+.console-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--bg2);
+}
+.console-header span { font-family: var(--mono); font-size: 0.7rem; color: var(--text3); letter-spacing: 0.1em; text-transform: uppercase; }
+.console-clear { font-family: var(--mono); font-size: 0.65rem; color: var(--text3); background: none; border: none; cursor: pointer; transition: color .15s; }
+.console-clear:hover { color: var(--red); }
+#console-log { font-family: var(--mono); font-size: 0.7rem; color: var(--text2); padding: 10px 16px; min-height: 60px; max-height: 160px; overflow-y: auto; line-height: 1.8; }
+#console-log .tx   { color: var(--amber); }
+#console-log .rx   { color: var(--green); }
+#console-log .err  { color: var(--red); }
+#console-log .info { color: var(--cyan); }
+.console-input-row { display: flex; border-top: 1px solid var(--border); }
+.console-device-sel {
+  background: var(--bg3); border: none; border-right: 1px solid var(--border);
+  color: var(--text2); font-family: var(--mono); font-size: 0.7rem;
+  padding: 8px 12px; outline: none; cursor: pointer;
+}
+.console-device-sel option { background: var(--bg2); }
+#raw-cmd {
+  flex: 1; background: var(--bg2); border: none; color: var(--text1);
+  font-family: var(--mono); font-size: 0.76rem; padding: 10px 14px; outline: none;
+}
+#raw-cmd::placeholder { color: var(--text3); }
+.console-send {
+  background: var(--amber-glow); border: none; border-left: 1px solid var(--border);
+  color: var(--amber); font-family: var(--mono); font-size: 0.7rem;
+  letter-spacing: 0.1em; padding: 10px 18px; cursor: pointer; transition: background .15s;
+}
+.console-send:hover { background: rgba(232,168,56,0.28); }
+
+/* ── Settings panel ────────────────────────────────────────────────────────── */
+.settings-panel {
+  background: var(--bg1); border: 1px solid var(--border); border-radius: 10px;
+  margin-bottom: 24px; display: none; animation: slideDown .2s ease;
+}
+.settings-panel.open { display: block; }
+@keyframes slideDown { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:translateY(0); } }
+
+.tab-strip {
+  display: flex; border-bottom: 1px solid var(--border);
+  padding: 0 20px; gap: 4px;
+}
+.tab-btn {
+  font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--text3); background: none; border: none; border-bottom: 2px solid transparent;
+  padding: 14px 16px 12px; cursor: pointer; transition: all .15s; margin-bottom: -1px;
+}
+.tab-btn:hover { color: var(--text2); }
+.tab-btn.active { color: var(--amber); border-bottom-color: var(--amber); }
+
+.tab-content { padding: 20px; display: none; }
+.tab-content.active { display: block; }
+
+.settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 600px) { .settings-grid { grid-template-columns: 1fr; } }
+
+.setting-block h3 {
+  font-family: var(--head); font-size: 0.9rem; font-weight: 600;
+  letter-spacing: 0.1em; color: var(--amber); margin-bottom: 14px; text-transform: uppercase;
+}
+.field-label {
+  font-family: var(--mono); font-size: 0.62rem; color: var(--text3);
+  text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 4px; margin-top: 10px;
+}
+.field-label:first-child { margin-top: 0; }
+.field-row { display: flex; gap: 8px; }
+.field-row input, .field-row select {
+  flex: 1; background: var(--bg2); border: 1px solid var(--border); border-radius: 6px;
+  color: var(--text1); font-family: var(--mono); font-size: 0.78rem;
+  padding: 8px 10px; outline: none; transition: border-color .2s;
+}
+.field-row input:focus, .field-row select:focus { border-color: var(--amber-dim); }
+.field-row input::placeholder { color: var(--text3); }
+
+.action-btn {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 6px;
+  color: var(--text2); font-family: var(--mono); font-size: 0.7rem;
+  letter-spacing: 0.08em; padding: 8px 14px; cursor: pointer; transition: all .15s;
+  white-space: nowrap;
+}
+.action-btn:hover { border-color: var(--amber-dim); color: var(--amber); }
+.action-btn.danger:hover { border-color: rgba(232,64,56,0.5); color: var(--red); }
+.action-btn.primary {
+  background: var(--amber-glow); border-color: var(--amber-dim); color: var(--amber);
+}
+.action-btn.primary:hover { background: rgba(232,168,56,0.28); }
+
+.save-status { font-family: var(--mono); font-size: 0.65rem; color: var(--text3); margin-top: 10px; min-height: 1.2em; transition: color .3s; }
+.save-status.ok  { color: var(--green); }
+.save-status.err { color: var(--red); }
+
+/* zone name grid */
+.zone-name-grid { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.zone-name-row { display: flex; align-items: center; gap: 8px; }
+.zone-name-row label { font-family: var(--mono); font-size: 0.65rem; color: var(--text3); width: 46px; flex-shrink: 0; }
+.zone-vis-btn {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 5px;
+  color: var(--text3); font-family: var(--mono); font-size: 0.65rem; letter-spacing: 0.06em;
+  padding: 5px 10px; cursor: pointer; transition: all .15s; flex-shrink: 0; white-space: nowrap;
+}
+.zone-vis-btn.visible   { color: var(--cyan);  border-color: var(--cyan-dim); }
+.zone-vis-btn.hidden-z  { color: var(--text3); border-color: var(--border); }
+.zone-name-row input {
+  flex: 1; background: var(--bg2); border: 1px solid var(--border); border-radius: 6px;
+  color: var(--text1); font-family: var(--mono); font-size: 0.75rem;
+  padding: 6px 10px; outline: none; transition: border-color .2s;
+}
+.zone-name-row input:focus { border-color: var(--amber-dim); }
+
+/* preset list */
+.preset-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.preset-row {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px;
+}
+.preset-row-name { font-family: var(--head); font-size: 0.9rem; font-weight: 600; letter-spacing: 0.08em; flex: 1; }
+.preset-row.active-preset { border-color: var(--amber-dim); background: var(--amber-glow); }
+.preset-row.active-preset .preset-row-name { color: var(--amber); }
+
+/* custom zone list */
+.cz-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.cz-row {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px;
+  display: flex; align-items: flex-start; gap: 10px;
+}
+.cz-row-info { flex: 1; }
+.cz-row-name { font-family: var(--head); font-size: 0.9rem; font-weight: 600; letter-spacing: 0.08em; margin-bottom: 4px; }
+.cz-row-zones { font-family: var(--mono); font-size: 0.65rem; color: var(--text3); }
+
+.cz-zone-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 0; }
+.cz-check { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 0.72rem; color: var(--text2); cursor: pointer; }
+.cz-check input[type=checkbox] { accent-color: var(--amber); }
+
+/* ── Section label ─────────────────────────────────────────────────────────── */
+.section-label {
+  font-family: var(--mono); font-size: 0.68rem; color: var(--text3);
+  letter-spacing: 0.15em; text-transform: uppercase;
+  padding-bottom: 8px; border-bottom: 1px solid var(--border);
+  margin-bottom: 18px; display: flex; align-items: center; gap: 10px;
+}
+.section-label::after { content: ''; flex: 1; height: 1px; background: linear-gradient(to right, var(--border), transparent); }
+.section-label .conn-badge {
+  font-family: var(--mono); font-size: 0.6rem; padding: 2px 8px; border-radius: 3px;
+  background: var(--bg2); border: 1px solid var(--border); color: var(--text3);
+}
+.section-label .conn-badge.ok { color: var(--green); border-color: rgba(56,232,120,0.3); }
+
+/* ── Presets bar ───────────────────────────────────────────────────────────── */
+#presets-bar {
+  display: flex; gap: 8px; margin-bottom: 20px;
+  flex-wrap: wrap; align-items: center;
+}
+#presets-bar:empty { display: none; }
+.preset-bar-label { font-family: var(--mono); font-size: 0.65rem; color: var(--text3); letter-spacing: 0.1em; text-transform: uppercase; }
+.preset-pill {
+  font-family: var(--head); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.08em;
+  padding: 7px 18px; border-radius: 20px;
+  background: var(--bg2); border: 1px solid var(--border); color: var(--text2);
+  cursor: pointer; transition: all .18s;
+}
+.preset-pill:hover { border-color: var(--amber-dim); color: var(--text1); }
+.preset-pill.active { background: var(--amber-glow); border-color: var(--amber-dim); color: var(--amber); box-shadow: 0 0 14px var(--amber-glow); }
+.preset-pill.modified::after { content: ' · modified'; font-family: var(--mono); font-size: 0.62em; opacity: 0.7; }
+
+/* ── Cards ─────────────────────────────────────────────────────────────────── */
+.card {
+  background: var(--bg1); border: 1px solid var(--border);
+  border-radius: 10px; padding: 20px; position: relative; overflow: hidden;
+}
+.card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--amber-dim), transparent); opacity: 0.6;
+}
+.card-title {
+  font-family: var(--head); font-size: 0.78rem; font-weight: 600;
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--text2);
+  margin-bottom: 16px; display: flex; align-items: center; gap: 8px;
+}
+.card-title svg { width: 14px; height: 14px; opacity: 0.7; fill: currentColor; }
+
+/* ── Anthem layout ─────────────────────────────────────────────────────────── */
+.anthem-grid {
+  display: grid;
+  grid-template-columns: 240px 1fr 1fr;
+  gap: 14px; margin-bottom: 28px;
+}
+@media (max-width: 800px) { .anthem-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 500px) { .anthem-grid { grid-template-columns: 1fr; } }
+
+/* ── Control buttons ───────────────────────────────────────────────────────── */
+.ctrl-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; padding: 14px 10px; background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 8px; color: var(--text2); font-family: var(--head); font-size: 0.78rem;
+  font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+  cursor: pointer; transition: all .18s; width: 100%;
+}
+.ctrl-btn svg { width: 22px; height: 22px; fill: currentColor; }
+.ctrl-btn:hover { border-color: var(--amber-dim); color: var(--text1); }
+.ctrl-btn:active { transform: scale(0.97); }
+.ctrl-btn.active-green { background: rgba(56,232,120,0.08); border-color: rgba(56,232,120,0.35); color: var(--green); box-shadow: 0 0 16px rgba(56,232,120,0.08); }
+.ctrl-btn.active-amber { background: var(--amber-glow); border-color: var(--amber-dim); color: var(--amber); }
+.ctrl-btn.active-red   { background: rgba(232,64,56,0.08); border-color: rgba(232,64,56,0.35); color: var(--red); box-shadow: 0 0 16px rgba(232,64,56,0.08); }
+.ctrl-row { display: flex; gap: 10px; margin-bottom: 10px; }
+.ctrl-row:last-child { margin-bottom: 0; }
+.ctrl-row .ctrl-btn { flex: 1; }
+.ctrl-btn.row { flex-direction: row; gap: 10px; padding: 12px 16px; }
+
+/* ── Volume controls ───────────────────────────────────────────────────────── */
+.vol-entry-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.vol-pm-btn {
+  width: 48px; height: 48px; flex-shrink: 0;
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 8px;
+  color: var(--text2); font-size: 1.5rem; cursor: pointer;
+  transition: all .15s; display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono); user-select: none;
+}
+.vol-pm-btn:hover  { border-color: var(--amber-dim); color: var(--amber); }
+.vol-pm-btn:active { transform: scale(0.92); }
+.vol-pm-btn.cyan:hover { border-color: var(--cyan-dim); color: var(--cyan); }
+
+.vol-text-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.vol-text-input {
+  width: 100%; background: transparent; border: none;
+  border-bottom: 2px solid var(--amber-dim); color: var(--amber);
+  font-family: var(--mono); font-size: 2.4rem; font-weight: 400;
+  text-align: center; outline: none; text-shadow: 0 0 18px var(--amber-glow);
+  padding: 0 4px 2px; transition: border-color .2s;
+  -moz-appearance: textfield;
+}
+.vol-text-input::-webkit-inner-spin-button,
+.vol-text-input::-webkit-outer-spin-button { -webkit-appearance: none; }
+.vol-text-input:focus { border-bottom-color: var(--amber); }
+.vol-text-input.cyan { color: var(--cyan); border-bottom-color: var(--cyan-dim); text-shadow: 0 0 16px rgba(56,200,232,0.25); }
+.vol-text-input.cyan:focus { border-bottom-color: var(--cyan); }
+.vol-text-unit { font-family: var(--mono); font-size: 0.68rem; color: var(--text2); letter-spacing: 0.1em; }
+.vol-db-readout { font-family: var(--mono); font-size: 2.4rem; color: var(--amber); text-shadow: 0 0 18px var(--amber-glow); line-height: 1; }
+
+input[type=range] {
+  -webkit-appearance: none; width: 100%; height: 4px;
+  background: var(--bg3); border-radius: 2px; outline: none; cursor: pointer;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--amber); box-shadow: 0 0 8px var(--amber-glow);
+  cursor: pointer; transition: transform .15s;
+}
+input[type=range]::-webkit-slider-thumb:active { transform: scale(1.35); }
+input[type=range].cyan::-webkit-slider-thumb { background: var(--cyan); box-shadow: 0 0 8px rgba(56,200,232,0.3); }
+
+.vol-ticks { display: flex; justify-content: space-between; margin-top: 5px; }
+.vol-ticks span { font-family: var(--mono); font-size: 0.58rem; color: var(--text3); }
+
+.vol-steppers { display: flex; gap: 6px; margin-top: 14px; }
+.vol-step {
+  flex: 1; background: var(--bg2); border: 1px solid var(--border); border-radius: 6px;
+  color: var(--text2); font-family: var(--mono); font-size: 0.78rem;
+  padding: 7px 4px; min-height: 48px; cursor: pointer; transition: all .15s; text-align: center;
+}
+.vol-step:hover { border-color: var(--amber-dim); color: var(--amber); }
+.vol-step.cyan:hover { border-color: var(--cyan-dim); color: var(--cyan); }
+
+/* ── Input selector ────────────────────────────────────────────────────────── */
+.inp-select {
+  width: 100%; background: var(--bg2); border: 1px solid var(--border); border-radius: 8px;
+  color: var(--text1); font-family: var(--mono); font-size: 0.82rem;
+  padding: 11px 14px; outline: none; cursor: pointer; transition: border-color .2s;
+  appearance: none; -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%238888aa' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center; padding-right: 36px;
+}
+.inp-select:focus { border-color: var(--amber-dim); }
+.inp-select option { background: var(--bg2); color: var(--text1); }
+
+/* ── MDA master ────────────────────────────────────────────────────────────── */
+.mda-master-row {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 18px; flex-wrap: wrap;
+}
+.master-label { font-family: var(--mono); font-size: 0.68rem; color: var(--text3); letter-spacing: 0.1em; width: 60px; }
+.bulk-btn {
+  background: var(--bg1); border: 1px solid var(--border); border-radius: 8px;
+  color: var(--text2); font-family: var(--head); font-size: 0.82rem; font-weight: 600;
+  letter-spacing: 0.08em; text-transform: uppercase; padding: 10px 16px; cursor: pointer; transition: all .18s;
+}
+.bulk-btn:hover { color: var(--text1); border-color: var(--amber-dim); }
+.bulk-btn.mute-all:hover   { border-color: rgba(232,64,56,0.4);  color: var(--red); }
+.bulk-btn.unmute-all:hover { border-color: rgba(56,200,232,0.4); color: var(--cyan); }
+.bulk-btn.pwr-on:hover     { border-color: rgba(56,232,120,0.4); color: var(--green); }
+.bulk-btn.pwr-off:hover    { border-color: rgba(232,64,56,0.3);  color: var(--red); }
+
+/* ── Zone grid ─────────────────────────────────────────────────────────────── */
+#zones-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px; margin-bottom: 28px;
+}
+@media (max-width: 900px) { #zones-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 500px) { #zones-grid { grid-template-columns: 1fr; } }
+
+.zone-card {
+  background: var(--bg1); border: 1px solid var(--border); border-radius: 10px;
+  padding: 14px; transition: border-color .2s; position: relative; overflow: hidden;
+}
+.zone-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--cyan-dim), transparent); opacity: 0.4;
+  transition: opacity .3s;
+}
+.zone-card.powered::before { opacity: 1; }
+
+.zone-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 12px; gap: 6px; }
+.zone-name { font-family: var(--head); font-size: 0.95rem; font-weight: 600; letter-spacing: 0.08em; }
+.zone-num  { font-family: var(--mono); font-size: 0.58rem; color: var(--text3); margin-top: 2px; }
+
+.zone-pwr-btn {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 5px;
+  color: var(--text3); font-family: var(--head); font-size: 0.68rem; font-weight: 600;
+  letter-spacing: 0.08em; padding: 4px 10px; cursor: pointer; transition: all .15s;
+  flex-shrink: 0;
+}
+.zone-pwr-btn.on  { background: rgba(56,232,120,0.07); border-color: rgba(56,232,120,0.3); color: var(--green); }
+.zone-pwr-btn.off { background: rgba(232,64,56,0.05); border-color: rgba(232,64,56,0.25); color: var(--red); }
+
+.zone-vol-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.zone-pm {
+  width: 48px; height: 48px; flex-shrink: 0;
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 6px;
+  color: var(--text2); font-size: 1.3rem; cursor: pointer;
+  transition: all .15s; display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono); user-select: none;
+}
+.zone-pm:hover { border-color: var(--cyan-dim); color: var(--cyan); }
+.zone-pm:active { transform: scale(0.9); }
+.zone-vol-display {
+  flex: 1; text-align: center; font-family: var(--mono); font-size: 1.4rem;
+  color: var(--cyan); text-shadow: 0 0 14px rgba(56,200,232,0.25);
+}
+.zone-vol-unit { font-family: var(--mono); font-size: 0.6rem; color: var(--text3); }
+
+.zone-mute-btn {
+  width: 100%; background: var(--bg2); border: 1px solid var(--border); border-radius: 6px;
+  color: var(--text2); font-family: var(--head); font-size: 0.72rem; font-weight: 600;
+  letter-spacing: 0.08em; text-transform: uppercase; padding: 7px; cursor: pointer; transition: all .15s;
+}
+.zone-mute-btn:hover { border-color: var(--cyan-dim); color: var(--cyan); }
+.zone-mute-btn.muted { background: rgba(232,64,56,0.06); border-color: rgba(232,64,56,0.3); color: var(--red); }
+
+/* ── Custom zones ──────────────────────────────────────────────────────────── */
+#custom-zones-section { margin-bottom: 28px; }
+.cz-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+
+.cz-card {
+  background: var(--bg1); border: 1px solid var(--border); border-radius: 10px;
+  padding: 16px; position: relative; overflow: hidden;
+}
+.cz-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(232,168,56,0.4), transparent);
+}
+.cz-card-title { font-family: var(--head); font-size: 1rem; font-weight: 600; letter-spacing: 0.08em; margin-bottom: 12px; }
+.cz-members { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
+.cz-member-tag {
+  font-family: var(--mono); font-size: 0.62rem; color: var(--text2);
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 3px; padding: 2px 7px;
+}
+.cz-controls { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* ── Preset builder ────────────────────────────────────────────────────────── */
+#preset-entries { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.preset-entry {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 8px;
+  padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;
+}
+.preset-entry-header { display: flex; align-items: center; justify-content: space-between; }
+.preset-entry-label { font-family: var(--mono); font-size: 0.72rem; color: var(--cyan); }
+.preset-entry-remove {
+  background: none; border: none; color: var(--text3); font-size: 1rem; cursor: pointer;
+  padding: 0 4px; line-height: 1; transition: color .15s;
+}
+.preset-entry-remove:hover { color: var(--red); }
+.preset-entry-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pe-vol-row { display: flex; align-items: center; gap: 4px; }
+.pe-pm {
+  width: 28px; height: 28px; flex-shrink: 0;
+  background: var(--bg1); border: 1px solid var(--border); border-radius: 5px;
+  color: var(--text2); font-size: 1.1rem; cursor: pointer;
+  transition: all .15s; display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono); user-select: none;
+}
+.pe-pm:hover { border-color: var(--cyan-dim); color: var(--cyan); }
+.pe-pm:active { transform: scale(0.9); }
+.pe-vol-input {
+  width: 56px; background: var(--bg1); border: 1px solid var(--border); border-radius: 5px;
+  color: var(--cyan); font-family: var(--mono); font-size: 0.85rem;
+  text-align: center; outline: none; padding: 4px 4px;
+  -moz-appearance: textfield;
+}
+.pe-vol-input::-webkit-inner-spin-button,
+.pe-vol-input::-webkit-outer-spin-button { -webkit-appearance: none; }
+.pe-vol-input:focus { border-color: var(--cyan-dim); }
+.pe-vol-unit { font-family: var(--mono); font-size: 0.6rem; color: var(--text3); }
+.preset-toggle {
+  padding: 4px 10px; border-radius: 4px; border: 1px solid var(--border);
+  background: var(--bg1); color: var(--text2); font-family: var(--mono); font-size: 0.62rem;
+  cursor: pointer; transition: all .15s; white-space: nowrap;
+}
+.preset-toggle.on { background: rgba(56,200,232,0.08); border-color: var(--cyan-dim); color: var(--cyan); }
+.preset-toggle.muted { background: rgba(232,64,56,0.08); border-color: rgba(232,64,56,0.3); color: var(--red); }
+
+/* ── Volume tooltip ────────────────────────────────────────────────────────── */
+#vol-tooltip {
+  position: fixed; pointer-events: none; z-index: 9999;
+  background: var(--bg1); border: 1px solid var(--cyan-dim); border-radius: 6px;
+  padding: 4px 12px; font-family: var(--mono); font-size: 1rem; color: var(--cyan);
+  white-space: nowrap; transform: translateX(-50%);
+  opacity: 0; transition: opacity .1s;
+}
+#vol-tooltip.show { opacity: 1; }
+
+/* ── Main layout ───────────────────────────────────────────────────────────── */
+#main-row { display: flex; gap: 20px; align-items: flex-start; }
+#main-content { flex: 1; min-width: 0; }
+
+/* ── Now Playing widget ────────────────────────────────────────────────────── */
+#now-playing {
+  width: 240px; flex-shrink: 0; position: sticky; top: 20px;
+  background: var(--bg1); border: 1px solid var(--border); border-radius: 12px;
+  overflow: hidden;
+}
+#now-playing::before {
+  content: ''; display: block; height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(56,200,232,0.5), transparent);
+}
+.np-inner { padding: 14px; }
+.np-label {
+  font-family: var(--mono); font-size: 0.58rem; color: var(--text3);
+  letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 12px;
+}
+.np-art {
+  width: 100%; aspect-ratio: 1; border-radius: 8px;
+  background: var(--bg2); margin-bottom: 12px; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+}
+.np-art img { width: 100%; height: 100%; object-fit: cover; display: none; }
+.np-art-placeholder {
+  font-family: var(--mono); font-size: 0.62rem; color: var(--text3); text-align: center; padding: 20px;
+}
+.np-track {
+  font-family: var(--head); font-size: 0.9rem; font-weight: 600;
+  letter-spacing: 0.04em; color: var(--text1);
+  margin-bottom: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.np-artist {
+  font-family: var(--mono); font-size: 0.7rem; color: var(--cyan);
+  margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.np-album {
+  font-family: var(--mono); font-size: 0.62rem; color: var(--text3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.np-visualizer {
+  display: flex; align-items: flex-end; gap: 2px;
+  height: 40px; margin: 12px 0 4px; padding: 0 2px;
+}
+.np-bar {
+  flex: 1; min-height: 3px; height: 3px;
+  background: linear-gradient(to top, var(--cyan), rgba(56,200,232,0.15));
+  border-radius: 1px 1px 0 0;
+  transition: height 0.6s ease;
+}
+.np-visualizer.playing .np-bar {
+  animation: npPulse var(--dur) ease-in-out infinite alternate;
+  animation-delay: var(--dly);
+}
+@keyframes npPulse {
+  from { height: 3px; }
+  to   { height: var(--max); }
+}
+@media (max-width: 900px) {
+  #main-row { flex-direction: column; }
+  #now-playing { width: 100%; position: static; }
+}
+
+/* ── Scrollbar ─────────────────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="logo-mark">
+        <svg viewBox="0 0 24 24"><path d="M12 3C7 3 3 7 3 12s4 9 9 9 9-4 9-9-4-9-9-9zm0 16a7 7 0 110-14 7 7 0 010 14zm0-11a4 4 0 100 8 4 4 0 000-8zm0 6a2 2 0 110-4 2 2 0 010 4z"/></svg>
+      </div>
+      <div class="logo-text">
+        <h1>AV CONTROLLER</h1>
+        <span id="viewers-badge">MULTI-ZONE AUDIO</span>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="status-group">
+        <div class="device-pill" id="pill-anthem">
+          <span class="dot" id="dot-anthem"></span>
+          <span id="label-anthem">ANTHEM</span>
+        </div>
+        <div class="device-pill" id="pill-mda">
+          <span class="dot" id="dot-mda"></span>
+          <span id="label-mda">MDA-8</span>
+        </div>
+      </div>
+      <button class="icon-btn" id="btn-console" onclick="toggleConsole()">
+        <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V6h16v12zM6 10h2v2H6zm0 4h8v2H6zm10 0h2v2h-2zm-6-4h8v2h-8z"/></svg>
+        CONSOLE
+      </button>
+      <button class="icon-btn" id="btn-settings" onclick="toggleSettings()">
+        <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+        SETTINGS
+      </button>
+    </div>
+  </header>
+
+  <!-- Console -->
+  <div class="console-wrap" id="console-panel">
+    <div class="console-header">
+      <span>RAW COMMAND CONSOLE</span>
+      <button class="console-clear" onclick="clearConsole()">CLEAR</button>
+    </div>
+    <div id="console-log"></div>
+    <div class="console-input-row">
+      <select class="console-device-sel" id="console-device">
+        <option value="anthem">ANTHEM</option>
+        <option value="mda">MDA-8</option>
+      </select>
+      <input id="raw-cmd" type="text" placeholder="e.g. Z1VOL-25 or IDN?" onkeydown="if(event.key==='Enter')sendRaw()" />
+      <button class="console-send" onclick="sendRaw()">SEND</button>
+    </div>
+  </div>
+
+  <!-- Settings Panel -->
+  <div class="settings-panel" id="settings-panel">
+    <div class="tab-strip">
+      <button class="tab-btn active" id="tab-btn-devices"    onclick="setTab('devices')">Devices</button>
+      <button class="tab-btn"        id="tab-btn-zones"      onclick="setTab('zones')">Zones</button>
+      <button class="tab-btn"        id="tab-btn-presets"    onclick="setTab('presets')">Presets</button>
+      <button class="tab-btn"        id="tab-btn-customzones" onclick="setTab('customzones')">Custom Zones</button>
+    </div>
+
+    <!-- Devices tab -->
+    <div class="tab-content active" id="tab-devices">
+      <div class="settings-grid">
+        <div class="setting-block">
+          <h3>Anthem MRX 540</h3>
+          <div class="field-label">Device Name</div>
+          <div class="field-row"><input type="text" id="cfg-anthem-name" placeholder="Anthem MRX 540" /></div>
+          <div class="field-label">IP Address</div>
+          <div class="field-row"><input type="text" id="cfg-anthem-host" placeholder="192.168.1.165" /></div>
+          <div class="field-label">TCP Port</div>
+          <div class="field-row"><input type="text" id="cfg-anthem-port" placeholder="14999" /></div>
+          <div style="margin-top:12px">
+            <button class="action-btn primary" onclick="saveDeviceConfig('anthem')">Save &amp; Reconnect</button>
+          </div>
+          <div class="save-status" id="status-anthem-cfg"></div>
+        </div>
+        <div class="setting-block">
+          <h3>MartinLogan MDA-8</h3>
+          <div class="field-label">Device Name</div>
+          <div class="field-row"><input type="text" id="cfg-mda-name" placeholder="MartinLogan MDA-8" /></div>
+          <div class="field-label">IP Address</div>
+          <div class="field-row"><input type="text" id="cfg-mda-host" placeholder="192.168.1.216" /></div>
+          <div class="field-label">TCP Port</div>
+          <div class="field-row"><input type="text" id="cfg-mda-port" placeholder="14999" /></div>
+          <div style="margin-top:12px">
+            <button class="action-btn primary" onclick="saveDeviceConfig('mda')">Save &amp; Reconnect</button>
+          </div>
+          <div class="save-status" id="status-mda-cfg"></div>
+        </div>
+      </div>
+      <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
+        <button class="action-btn" onclick="reconnectAll()" style="width:100%">Reconnect All Devices</button>
+      </div>
+    </div>
+
+    <!-- Zones tab -->
+    <div class="tab-content" id="tab-zones">
+      <div class="setting-block" style="max-width:560px">
+        <h3>MDA-8 Zones</h3>
+        <div style="font-family:var(--mono);font-size:0.62rem;color:var(--text3);margin-bottom:12px;letter-spacing:0.06em">
+          Toggle visibility to show/hide zones on the dashboard.
+        </div>
+        <div id="zone-name-inputs"></div>
+        <button class="action-btn primary" onclick="saveZoneSettings()">Save Zone Settings</button>
+        <div class="save-status" id="status-zones"></div>
+      </div>
+    </div>
+
+    <!-- Presets tab -->
+    <div class="tab-content" id="tab-presets">
+      <div class="settings-grid">
+        <div class="setting-block">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+            <h3 id="preset-builder-title" style="margin-bottom:0">Build Preset</h3>
+            <button class="action-btn" id="preset-cancel-edit" style="display:none" onclick="presetCancelEdit()">Cancel Edit</button>
+          </div>
+          <div class="field-label">Preset Name</div>
+          <div class="field-row" style="margin-bottom:14px">
+            <input type="text" id="preset-name-input" placeholder="e.g. Party, Dinner, Movie…" />
+          </div>
+          <div class="field-label">Add Zone Entry</div>
+          <div class="field-row" style="margin-bottom:4px">
+            <select id="preset-zone-select" class="inp-select"></select>
+            <button class="action-btn" onclick="presetAddEntry()">+ Add</button>
+          </div>
+          <div id="preset-entries"></div>
+          <button class="action-btn primary" id="preset-save-btn" style="margin-top:14px;width:100%" onclick="saveBuiltPreset()">Save Preset</button>
+          <div class="save-status" id="status-preset-save"></div>
+        </div>
+        <div class="setting-block">
+          <h3>Saved Presets</h3>
+          <div class="preset-list" id="preset-list-settings"></div>
+          <div id="no-presets-msg" style="font-family:var(--mono);font-size:0.7rem;color:var(--text3)">No presets saved yet.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Custom Zones tab -->
+    <div class="tab-content" id="tab-customzones">
+      <div class="settings-grid">
+        <div class="setting-block">
+          <h3>Create Custom Zone</h3>
+          <div class="field-label">Zone Name</div>
+          <div class="field-row" style="margin-bottom:10px">
+            <input type="text" id="cz-name-input" placeholder="e.g. Main Floor, Outdoor…" />
+          </div>
+          <div class="field-label">Include MDA-8 Zones</div>
+          <div class="cz-zone-checks" id="cz-zone-checks"></div>
+          <button class="action-btn primary" onclick="saveCustomZone()">Create Custom Zone</button>
+          <div class="save-status" id="status-cz-save"></div>
+        </div>
+        <div class="setting-block">
+          <h3>Custom Zones</h3>
+          <div class="cz-list" id="cz-list-settings"></div>
+          <div id="no-cz-msg" style="font-family:var(--mono);font-size:0.7rem;color:var(--text3)">No custom zones defined.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="main-row">
+  <div id="main-content">
+
+  <!-- Presets Bar -->
+  <div id="presets-bar"></div>
+
+  <!-- Anthem MRX 540 -->
+  <div class="section-label">
+    ANTHEM MRX 540
+    <span class="conn-badge" id="anthem-conn-badge">Disconnected</span>
+  </div>
+
+  <div class="anthem-grid" id="anthem-grid">
+    <!-- Power & Mute -->
+    <div class="card" style="display:flex;flex-direction:column;gap:10px">
+      <div class="card-title">
+        <svg viewBox="0 0 24 24"><path d="M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z"/></svg>
+        POWER &amp; AUDIO
+      </div>
+      <button class="ctrl-btn" id="btn-anthem-power" onclick="anthemTogglePower()">
+        <svg viewBox="0 0 24 24"><path d="M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z"/></svg>
+        <span id="lbl-anthem-power">STANDBY</span>
+      </button>
+      <button class="ctrl-btn row" id="btn-anthem-mute" onclick="anthemToggleMute()">
+        <svg id="icon-anthem-mute" viewBox="0 0 24 24" style="width:18px;height:18px;fill:currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+        <span id="lbl-anthem-mute">MUTE</span>
+      </button>
+    </div>
+
+    <!-- Volume -->
+    <div class="card">
+      <div class="card-title">
+        <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>
+        VOLUME — ZONE 1
+      </div>
+      <div class="vol-entry-row">
+        <button class="vol-pm-btn" onclick="anthemVolStep(-1)" title="-1 dB">−</button>
+        <div class="vol-text-wrap">
+          <span class="vol-db-readout" id="anthem-vol-display">-30</span>
+          <span class="vol-text-unit">dB</span>
+        </div>
+        <button class="vol-pm-btn" onclick="anthemVolStep(1)" title="+1 dB">+</button>
+      </div>
+      <div class="vol-steppers">
+        <button class="vol-step" onclick="anthemVolStep(-10)">-10</button>
+        <button class="vol-step" onclick="anthemVolStep(-5)">-5</button>
+        <button class="vol-step" onclick="anthemVolStep(-2)">-2</button>
+        <button class="vol-step" onclick="anthemVolStep(2)">+2</button>
+        <button class="vol-step" onclick="anthemVolStep(5)">+5</button>
+      </div>
+    </div>
+
+    <!-- Input -->
+    <div class="card">
+      <div class="card-title">
+        <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V6h16v12z"/></svg>
+        INPUT — ZONE 1
+      </div>
+      <select class="inp-select" id="anthem-input" onchange="anthemSetInput(this.value)"></select>
+    </div>
+  </div>
+
+  <!-- MDA-8 -->
+  <div class="section-label" style="margin-top:8px">
+    MARTINLOGAN MDA-8 — ZONE AMPLIFIERS
+    <span class="conn-badge" id="mda-conn-badge">Disconnected</span>
+  </div>
+
+  <!-- MDA Master + Bulk -->
+  <div class="mda-master-row">
+    <span class="master-label">MASTER</span>
+    <button class="vol-pm-btn" onclick="mdaMasterStep(-1)" title="All zones -1">−</button>
+    <button class="vol-pm-btn" onclick="mdaMasterStep(1)"  title="All zones +1">+</button>
+    <button class="vol-step cyan" style="min-height:48px;padding:7px 10px" onclick="mdaMasterStep(-10)">-10</button>
+    <button class="vol-step cyan" style="min-height:48px;padding:7px 10px" onclick="mdaMasterStep(-5)">-5</button>
+    <button class="vol-step cyan" style="min-height:48px;padding:7px 10px" onclick="mdaMasterStep(-2)">-2</button>
+    <button class="vol-step cyan" style="min-height:48px;padding:7px 10px" onclick="mdaMasterStep(2)">+2</button>
+    <button class="vol-step cyan" style="min-height:48px;padding:7px 10px" onclick="mdaMasterStep(5)">+5</button>
+    <div style="width:1px;height:28px;background:var(--border);margin:0 4px"></div>
+    <button class="bulk-btn pwr-on"    onclick="mdaPowerAll(true)">Power All On</button>
+    <button class="bulk-btn pwr-off"   onclick="mdaPowerAll(false)">Power All Off</button>
+    <button class="bulk-btn mute-all"  onclick="mdaMuteAll(true)">Mute All</button>
+    <button class="bulk-btn unmute-all" onclick="mdaMuteAll(false)">Unmute All</button>
+  </div>
+
+  <!-- Zone Cards -->
+  <div id="zones-grid"></div>
+
+  <!-- Custom Zones -->
+  <div id="custom-zones-section"></div>
+
+  </div><!-- /main-content -->
+
+  <!-- Now Playing -->
+  <div id="now-playing">
+    <div class="np-inner">
+      <div class="np-label">Now Playing</div>
+      <div class="np-art" id="np-art">
+        <img id="np-art-img" alt="Album Art" />
+        <div class="np-art-placeholder" id="np-art-placeholder">Nothing Playing</div>
+      </div>
+      <div class="np-visualizer" id="np-visualizer"></div>
+      <div class="np-track" id="np-track"></div>
+      <div class="np-artist" id="np-artist"></div>
+      <div class="np-album" id="np-album"></div>
+    </div>
+  </div>
+
+  </div><!-- /main-row -->
+
+</div><!-- /app -->
+
+<script>
+// ── App state (mirrors server) ─────────────────────────────────────────────
+const MDA_ZONES = 4; // MDX-8 supports zones 1–4
+
+let appState  = {
+  anthem: { connected: false, power: false, muted: false, volume: -30, input: 1 },
+  mda:    { connected: false, zones: Array.from({ length: MDA_ZONES }, (_, i) => ({ number: i+1, volume: 50, muted: false, powered: false })) }
+};
+let appConfig = {
+  anthem: { host: '', port: 14999, name: 'Anthem MRX 540' },
+  mda:    { host: '', port: 14999, name: 'MartinLogan MDA-8' },
+  zoneNames: {}, hiddenZones: [], customZones: [], presets: []
+};
+let activePresetId  = null;
+let presetModified  = false;
+let settingsTab     = 'devices';
+let ws              = null;
+let _lastCmdTime    = 0;
+
+const ANTHEM_INPUTS = {
+  1:'HDMI 1', 2:'HDMI 2', 3:'HDMI 3', 4:'HDMI 4', 5:'HDMI 5',
+  6:'HDMI 6', 7:'HDMI 7', 8:'eARC', 9:'Streaming', 10:'Bluetooth',
+  11:'Optical 1', 12:'Coax 1', 13:'Analog 1'
+};
+
+// ── WebSocket ──────────────────────────────────────────────────────────────
+function wsConnect() {
+  const host = window.location.hostname;
+  ws = new WebSocket(`ws://${host}:8765`);
+
+  ws.onopen  = () => clog('Bridge connected', 'info');
+  ws.onclose = () => { clog('Bridge disconnected — retrying in 3s…', 'err'); setTimeout(wsConnect, 3000); };
+  ws.onerror = () => clog('Bridge WebSocket error', 'err');
+
+  ws.onmessage = ev => {
+    let msg;
+    try { msg = JSON.parse(ev.data); } catch { return; }
+    handleMsg(msg);
+  };
+}
+
+function handleMsg(msg) {
+  switch (msg.type) {
+
+    case 'snapshot':
+      appState       = msg.state;
+      appConfig      = msg.config;
+      activePresetId = msg.activePresetId || null;
+      renderAll();
+      renderNowPlaying(msg.nowPlaying || {});
+      break;
+
+    case 'nowPlaying':
+      renderNowPlaying(msg);
+      break;
+
+    case 'stateUpdate':
+      if (msg.device === 'anthem') Object.assign(appState.anthem, msg.payload);
+      if (msg.device === 'mda')    Object.assign(appState.mda,    msg.payload);
+      renderDevice(msg.device);
+      break;
+
+    case 'deviceStatus':
+      appState[msg.device].connected = msg.connected;
+      updateConnectionUI(msg.device);
+      break;
+
+    case 'configUpdate':
+      appConfig = msg.config;
+      renderPresetsBar();
+      renderCustomZonesSection();
+      renderSettingsPresets();
+      renderSettingsCustomZones();
+      renderSettingsZones();
+      renderSettingsDevices();
+      break;
+
+    case 'presetApplied':
+      activePresetId = msg.presetId;
+      presetModified = false;
+      renderPresetsBar();
+      renderSettingsPresets();
+      break;
+
+    case 'presetCleared':
+      activePresetId = null;
+      presetModified = false;
+      renderPresetsBar();
+      renderSettingsPresets();
+      break;
+
+    case 'viewers':
+      document.getElementById('viewers-badge').textContent =
+        `MULTI-ZONE AUDIO  ·  ${msg.count} VIEWER${msg.count !== 1 ? 'S' : ''}`;
+      break;
+  }
+}
+
+function send(msg) {
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+  else clog('Not connected to bridge', 'err');
+}
+
+function sendCmd(device, command) {
+  const now = Date.now();
+  if (now - _lastCmdTime < 80) return;
+  _lastCmdTime = now;
+  send({ type: 'command', device, command });
+  clog(command, 'tx');
+  if (activePresetId && !presetModified) { presetModified = true; renderPresetsBar(); }
+}
+
+function reconnectAll() {
+  send({ type: 'reconnectAll' });
+  flashStatus('status-anthem-cfg', 'Reconnecting…', false);
+}
+
+// ── Render ─────────────────────────────────────────────────────────────────
+function renderAll() {
+  renderDevice('anthem');
+  renderDevice('mda');
+  updateConnectionUI('anthem');
+  updateConnectionUI('mda');
+  renderPresetsBar();
+  renderCustomZonesSection();
+  buildAnthemInputs();
+  buildZoneGrid();
+  renderSettingsDevices();
+  renderSettingsZones();
+  renderSettingsPresets();
+  renderSettingsCustomZones();
+  buildCZZoneChecks();
+  initPresetZoneSelect();
+}
+
+function renderDevice(device) {
+  if (device === 'anthem') renderAnthem();
+  else                     renderMDA();
+}
+
+function updateConnectionUI(device) {
+  const s     = appState[device];
+  const pill  = document.getElementById(`pill-${device}`);
+  const dot   = document.getElementById(`dot-${device}`);
+  const badge = document.getElementById(`${device}-conn-badge`);
+  if (!pill) return;
+  pill.className  = 'device-pill' + (s.connected ? ' connected' : '');
+  dot.className   = 'dot'         + (s.connected ? ' connected' : '');
+  if (badge) { badge.textContent = s.connected ? 'Connected' : 'Disconnected'; badge.className = 'conn-badge' + (s.connected ? ' ok' : ''); }
+}
+
+// ── Anthem ─────────────────────────────────────────────────────────────────
+function buildAnthemInputs() {
+  const sel = document.getElementById('anthem-input');
+  sel.innerHTML = '';
+  for (const [idx, label] of Object.entries(ANTHEM_INPUTS)) {
+    const opt = document.createElement('option');
+    opt.value = idx; opt.textContent = label; sel.appendChild(opt);
+  }
+}
+
+function renderAnthem() {
+  const s = appState.anthem;
+
+  // Power
+  const bPow = document.getElementById('btn-anthem-power');
+  bPow.querySelector('span').textContent = s.power ? 'POWERED' : 'STANDBY';
+  bPow.className = 'ctrl-btn' + (s.power ? ' active-green' : '');
+
+  // Mute
+  const bMut = document.getElementById('btn-anthem-mute');
+  bMut.querySelector('span').textContent = s.muted ? 'MUTED' : 'MUTE';
+  bMut.className = 'ctrl-btn row' + (s.muted ? ' active-red' : '');
+  document.getElementById('icon-anthem-mute').innerHTML = s.muted
+    ? '<path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>'
+    : '<path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>';
+
+  // Volume
+  document.getElementById('anthem-vol-display').textContent = s.volume;
+
+  // Input
+  const sel = document.getElementById('anthem-input');
+  if (sel) sel.value = s.input;
+}
+
+// Anthem controls
+function anthemTogglePower() {
+  appState.anthem.power = !appState.anthem.power;
+  sendCmd('anthem', `Z1POW${appState.anthem.power ? 1 : 0}`);
+  renderAnthem();
+}
+function anthemToggleMute() {
+  appState.anthem.muted = !appState.anthem.muted;
+  sendCmd('anthem', `Z1MUT${appState.anthem.muted ? 1 : 0}`);
+  renderAnthem();
+}
+let _volTipTimer = null;
+function showVolTooltip(slider, value, unit) {
+  const tip = document.getElementById('vol-tooltip');
+  if (!tip || !slider) return;
+  const rect = slider.getBoundingClientRect();
+  const min = parseFloat(slider.min), max = parseFloat(slider.max);
+  const pct = (value - min) / (max - min);
+  const x = rect.left + pct * rect.width;
+  tip.textContent = value + unit;
+  tip.style.left = x + 'px';
+  tip.style.top = (rect.top - 38 + window.scrollY) + 'px';
+  tip.classList.add('show');
+  clearTimeout(_volTipTimer);
+  _volTipTimer = setTimeout(() => tip.classList.remove('show'), 1500);
+}
+
+function anthemVolStep(delta) {
+  const v = Math.max(-90, Math.min(0, appState.anthem.volume + delta));
+  appState.anthem.volume = v;
+  document.getElementById('anthem-vol-display').textContent = v;
+  sendCmd('anthem', `Z1VOL${v}`);
+}
+function anthemSetInput(idx) {
+  appState.anthem.input = parseInt(idx);
+  sendCmd('anthem', `Z1INP${idx}`);
+}
+
+// ── MDA zones ──────────────────────────────────────────────────────────────
+function zoneName(n) { return appConfig.zoneNames[String(n)] || `Zone ${n}`; }
+
+function isZoneHidden(n) {
+  return (appConfig.hiddenZones || []).includes(n);
+}
+
+function buildZoneGrid() {
+  const grid = document.getElementById('zones-grid');
+  grid.innerHTML = '';
+  for (let i = 1; i <= MDA_ZONES; i++) {
+    if (isZoneHidden(i)) continue;
+    const div = document.createElement('div');
+    div.id = `zone-card-${i}`;
+    div.className = 'zone-card';
+    div.innerHTML = zoneCardHTML(i);
+    grid.appendChild(div);
+  }
+}
+
+function zoneCardHTML(n) {
+  const z = appState.mda.zones[n - 1];
+  const name = zoneName(n);
+  return `
+    <div class="zone-header">
+      <div>
+        <div class="zone-name">${name}</div>
+        <div class="zone-num">Zone ${n}</div>
+      </div>
+      <button class="zone-pwr-btn ${z.powered ? 'on' : 'off'}" id="z${n}-pwr" onclick="mdaTogglePower(${n})">
+        ${z.powered ? 'ON' : 'OFF'}
+      </button>
+    </div>
+    <div class="zone-vol-row">
+      <button class="zone-pm" onclick="mdaVolStep(${n}, -1)">−</button>
+      <div style="flex:1;text-align:center">
+        <div class="zone-vol-display" id="z${n}-vol">${z.volume}</div>
+        <div class="zone-vol-unit">/ 100</div>
+      </div>
+      <button class="zone-pm" onclick="mdaVolStep(${n}, 1)">+</button>
+    </div>
+    <div class="vol-steppers" style="margin-bottom:10px">
+      <button class="vol-step cyan" onclick="mdaVolStep(${n},-5)">-5</button>
+      <button class="vol-step cyan" onclick="mdaVolStep(${n},-2)">-2</button>
+      <button class="vol-step cyan" onclick="mdaVolStep(${n}, 2)">+2</button>
+      <button class="vol-step cyan" onclick="mdaVolStep(${n}, 5)">+5</button>
+    </div>
+    <button class="zone-mute-btn ${z.muted ? 'muted' : ''}" id="z${n}-mut" onclick="mdaToggleMute(${n})">
+      ${z.muted ? 'MUTED' : 'MUTE'}
+    </button>`;
+}
+
+function renderMDA() {
+  for (let n = 1; n <= MDA_ZONES; n++) {
+    if (isZoneHidden(n)) continue;
+    const z     = appState.mda.zones[n - 1];
+    const card  = document.getElementById(`zone-card-${n}`);
+    if (!card) { buildZoneGrid(); return; }
+
+    const pwrBtn = document.getElementById(`z${n}-pwr`);
+    const volEl  = document.getElementById(`z${n}-vol`);
+    const mutBtn = document.getElementById(`z${n}-mut`);
+    if (!pwrBtn) { card.innerHTML = zoneCardHTML(n); continue; }
+
+    pwrBtn.textContent = z.powered ? 'ON' : 'OFF';
+    pwrBtn.className   = `zone-pwr-btn ${z.powered ? 'on' : 'off'}`;
+    card.className     = `zone-card${z.powered ? ' powered' : ''}`;
+    volEl.textContent  = z.volume;
+    mutBtn.textContent = z.muted ? 'MUTED' : 'MUTE';
+    mutBtn.className   = `zone-mute-btn${z.muted ? ' muted' : ''}`;
+  }
+  renderCustomZonesSection();
+}
+
+// MDA controls
+function mdaTogglePower(n) {
+  const z = appState.mda.zones[n - 1];
+  z.powered = !z.powered;
+  sendCmd('mda', `Z${n}POW${z.powered ? 1 : 0}`);
+  renderMDA();
+}
+function mdaToggleMute(n) {
+  const z = appState.mda.zones[n - 1];
+  z.muted = !z.muted;
+  sendCmd('mda', `Z${n}MUT${z.muted ? 1 : 0}`);
+  renderMDA();
+}
+
+function mdaVolStep(n, delta) {
+  const z = appState.mda.zones[n - 1];
+  const v = Math.max(0, Math.min(100, z.volume + delta));
+  z.volume = v;
+  const el  = document.getElementById(`z${n}-vol`);
+  const sl  = document.getElementById(`zone-card-${n}`)?.querySelector('input[type=range]');
+  if (el) el.textContent = v;
+  if (sl) { sl.value = v; showVolTooltip(sl, v, ''); }
+  sendCmd('mda', `Z${n}VOL${v}`);
+}
+function mdaMuteAll(mute) {
+  // Use global mute command — single command, device broadcasts per-zone state back
+  sendCmd('mda', `GMUT${mute ? 1 : 0}`);
+  for (let n = 1; n <= MDA_ZONES; n++) appState.mda.zones[n-1].muted = mute;
+  renderMDA();
+}
+function mdaPowerAll(on) {
+  // Z0POW applies to all zones simultaneously
+  sendCmd('mda', `Z0POW${on ? 1 : 0}`);
+  for (let n = 1; n <= MDA_ZONES; n++) appState.mda.zones[n-1].powered = on;
+  renderMDA();
+}
+function mdaMasterStep(delta) {
+  for (let n = 1; n <= MDA_ZONES; n++) {
+    const z = appState.mda.zones[n-1];
+    const v = Math.max(0, Math.min(100, z.volume + delta));
+    z.volume = v;
+    sendCmd('mda', `Z${n}VOL${v}`);
+  }
+  renderMDA();
+}
+
+// ── Presets bar ────────────────────────────────────────────────────────────
+function renderPresetsBar() {
+  const bar = document.getElementById('presets-bar');
+  bar.innerHTML = '';
+  if (!appConfig.presets?.length) return;
+
+  const lbl = document.createElement('span');
+  lbl.className = 'preset-bar-label'; lbl.textContent = 'PRESETS';
+  bar.appendChild(lbl);
+
+  appConfig.presets.forEach(p => {
+    const btn = document.createElement('button');
+    const isActive = p.id === activePresetId;
+    btn.className = 'preset-pill' + (isActive ? ' active' : '') + (isActive && presetModified ? ' modified' : '');
+    btn.textContent = p.name;
+    btn.onclick = () => applyPreset(p.id);
+    bar.appendChild(btn);
+  });
+}
+
+function applyPreset(id) {
+  send({ type: 'applyPreset', presetId: id });
+}
+
+// ── Custom zones section ───────────────────────────────────────────────────
+function renderCustomZonesSection() {
+  const sec = document.getElementById('custom-zones-section');
+  if (!appConfig.customZones?.length) { sec.innerHTML = ''; return; }
+
+  sec.innerHTML = `<div class="section-label">CUSTOM ZONES</div><div class="cz-cards" id="cz-cards-main"></div>`;
+  const grid = document.getElementById('cz-cards-main');
+
+  appConfig.customZones.forEach(cz => {
+    const memberZones = (cz.members || []).map(m => appState.mda.zones[m.zone - 1]);
+    const memberNames = (cz.members || []).map(m => zoneName(m.zone)).join(', ');
+
+    const card = document.createElement('div');
+    card.className = 'cz-card';
+    card.innerHTML = `
+      <div class="cz-card-title">${cz.name}</div>
+      <div class="cz-members">${(cz.members||[]).map(m=>`<span class="cz-member-tag">${zoneName(m.zone)}</span>`).join('')}</div>
+      <div class="cz-controls">
+        <button class="zone-pm" onclick="czVolStep('${cz.id}', -1)" title="All -1 dB">−</button>
+        <button class="zone-pm" onclick="czVolStep('${cz.id}',  1)" title="All +1 dB">+</button>
+        <button class="bulk-btn mute-all"   style="padding:6px 12px;font-size:0.72rem" onclick="czMuteAll('${cz.id}', true)">Mute</button>
+        <button class="bulk-btn unmute-all" style="padding:6px 12px;font-size:0.72rem" onclick="czMuteAll('${cz.id}', false)">Unmute</button>
+        <button class="bulk-btn pwr-on"  style="padding:6px 12px;font-size:0.72rem" onclick="czPowerAll('${cz.id}', true)">On</button>
+        <button class="bulk-btn pwr-off" style="padding:6px 12px;font-size:0.72rem" onclick="czPowerAll('${cz.id}', false)">Off</button>
+      </div>`;
+    grid.appendChild(card);
+  });
+}
+
+function czMembers(czId) {
+  const cz = appConfig.customZones.find(z => z.id === czId);
+  return cz?.members || [];
+}
+function czVolStep(czId, delta) {
+  czMembers(czId).forEach(m => mdaVolStep(m.zone, delta));
+}
+function czMuteAll(czId, mute) {
+  czMembers(czId).forEach(m => { appState.mda.zones[m.zone-1].muted = mute; sendCmd('mda', `Z${m.zone}MUT${mute?1:0}`); });
+  renderMDA();
+}
+function czPowerAll(czId, on) {
+  czMembers(czId).forEach(m => { appState.mda.zones[m.zone-1].powered = on; sendCmd('mda', `Z${m.zone}POW${on?1:0}`); });
+  renderMDA();
+}
+
+// ── Settings ───────────────────────────────────────────────────────────────
+function setTab(name) {
+  settingsTab = name;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.getElementById(`tab-btn-${name}`).classList.add('active');
+  document.getElementById(`tab-${name}`).classList.add('active');
+}
+
+function toggleSettings() {
+  const panel = document.getElementById('settings-panel');
+  const btn   = document.getElementById('btn-settings');
+  const open  = panel.classList.toggle('open');
+  btn.classList.toggle('active', open);
+  if (open) renderSettingsAll();
+}
+
+function renderSettingsAll() {
+  renderSettingsDevices();
+  renderSettingsZones();
+  renderSettingsPresets();
+  renderSettingsCustomZones();
+  initPresetZoneSelect();
+}
+
+function renderSettingsDevices() {
+  const a = appConfig.anthem, m = appConfig.mda;
+  if (!a) return;
+  document.getElementById('cfg-anthem-name').value = a.name || '';
+  document.getElementById('cfg-anthem-host').value = a.host || '';
+  document.getElementById('cfg-anthem-port').value = a.port || 14999;
+  document.getElementById('cfg-mda-name').value    = m.name || '';
+  document.getElementById('cfg-mda-host').value    = m.host || '';
+  document.getElementById('cfg-mda-port').value    = m.port || 14999;
+}
+
+function renderSettingsZones() {
+  const grid = document.getElementById('zone-name-inputs');
+  grid.innerHTML = '';
+  const hidden = appConfig.hiddenZones || [];
+  for (let n = 1; n <= MDA_ZONES; n++) {
+    const isHidden = hidden.includes(n);
+    const row = document.createElement('div');
+    row.className = 'zone-name-row';
+    row.innerHTML = `
+      <label>Zone ${n}</label>
+      <input type="text" id="zname-${n}" value="${zoneName(n)}" placeholder="Zone ${n}" />
+      <button class="zone-vis-btn ${isHidden ? 'hidden-z' : 'visible'}" id="zvis-${n}"
+        onclick="toggleZoneVis(${n})">${isHidden ? 'Hidden' : 'Visible'}</button>`;
+    grid.appendChild(row);
+  }
+}
+
+function toggleZoneVis(n) {
+  const hidden = new Set(appConfig.hiddenZones || []);
+  if (hidden.has(n)) hidden.delete(n); else hidden.add(n);
+  appConfig.hiddenZones = [...hidden];
+  // Update button immediately without full re-render
+  const btn = document.getElementById(`zvis-${n}`);
+  const isNowHidden = hidden.has(n);
+  btn.textContent = isNowHidden ? 'Hidden' : 'Visible';
+  btn.className = `zone-vis-btn ${isNowHidden ? 'hidden-z' : 'visible'}`;
+}
+
+function renderSettingsPresets() {
+  const list   = document.getElementById('preset-list-settings');
+  const noMsg  = document.getElementById('no-presets-msg');
+  const presets = appConfig.presets || [];
+  list.innerHTML = '';
+  noMsg.style.display = presets.length ? 'none' : 'block';
+
+  presets.forEach(p => {
+    const row = document.createElement('div');
+    row.className = 'preset-row' + (p.id === activePresetId ? ' active-preset' : '');
+    row.innerHTML = `
+      <span class="preset-row-name">${p.name}</span>
+      <button class="action-btn" onclick="applyPreset('${p.id}')">Apply</button>
+      <button class="action-btn" onclick="loadPresetForEdit('${p.id}')">Edit</button>
+      <button class="action-btn danger" onclick="deletePreset('${p.id}')">Delete</button>`;
+    list.appendChild(row);
+  });
+}
+
+function renderSettingsCustomZones() {
+  const list  = document.getElementById('cz-list-settings');
+  const noMsg = document.getElementById('no-cz-msg');
+  const czs   = appConfig.customZones || [];
+  list.innerHTML = '';
+  noMsg.style.display = czs.length ? 'none' : 'block';
+
+  czs.forEach(cz => {
+    const memberStr = (cz.members || []).map(m => zoneName(m.zone)).join(', ');
+    const row = document.createElement('div');
+    row.className = 'cz-row';
+    row.innerHTML = `
+      <div class="cz-row-info">
+        <div class="cz-row-name">${cz.name}</div>
+        <div class="cz-row-zones">${memberStr || 'No zones'}</div>
+      </div>
+      <button class="action-btn danger" onclick="deleteCustomZone('${cz.id}')">Delete</button>`;
+    list.appendChild(row);
+  });
+}
+
+function buildCZZoneChecks() {
+  const grid = document.getElementById('cz-zone-checks');
+  grid.innerHTML = '';
+  for (let n = 1; n <= MDA_ZONES; n++) {
+    const lbl = document.createElement('label');
+    lbl.className = 'cz-check';
+    lbl.innerHTML = `<input type="checkbox" id="cz-check-${n}" value="${n}" /> ${zoneName(n)}`;
+    grid.appendChild(lbl);
+  }
+}
+
+// ── Settings actions ───────────────────────────────────────────────────────
+function saveDeviceConfig(device) {
+  const msg = { type: 'saveDeviceConfig' };
+  if (device === 'anthem') {
+    msg.anthem = {
+      name: document.getElementById('cfg-anthem-name').value.trim(),
+      host: document.getElementById('cfg-anthem-host').value.trim(),
+      port: parseInt(document.getElementById('cfg-anthem-port').value) || 14999
+    };
+  } else {
+    msg.mda = {
+      name: document.getElementById('cfg-mda-name').value.trim(),
+      host: document.getElementById('cfg-mda-host').value.trim(),
+      port: parseInt(document.getElementById('cfg-mda-port').value) || 14999
+    };
+  }
+  send(msg);
+  const el = document.getElementById(`status-${device}-cfg`);
+  el.textContent = 'Saved — reconnecting…'; el.className = 'save-status ok';
+  setTimeout(() => { el.textContent = ''; el.className = 'save-status'; }, 4000);
+}
+
+function saveZoneSettings() {
+  const names = {};
+  for (let n = 1; n <= MDA_ZONES; n++) {
+    const val = document.getElementById(`zname-${n}`)?.value.trim();
+    if (val) names[String(n)] = val;
+  }
+  send({ type: 'saveZoneNames', names });
+  send({ type: 'saveHiddenZones', hiddenZones: appConfig.hiddenZones || [] });
+  appConfig.zoneNames = { ...appConfig.zoneNames, ...names };
+  buildZoneGrid();
+  renderMDA();
+  buildCZZoneChecks();
+  const el = document.getElementById('status-zones');
+  el.textContent = 'Zone settings saved'; el.className = 'save-status ok';
+  setTimeout(() => { el.textContent = ''; el.className = 'save-status'; }, 3000);
+}
+
+// ── Preset builder state ──────────────────────────────────────────────────
+let presetEntries = []; // [{id, device, zone, volume, power, muted}, …]
+let presetEntrySeq = 0;
+let editingPresetId = null;
+
+function initPresetZoneSelect() {
+  const sel = document.getElementById('preset-zone-select');
+  if (!sel) return;
+  sel.innerHTML = '';
+  // Anthem
+  const aOpt = document.createElement('option');
+  aOpt.value = 'anthem';
+  aOpt.textContent = appConfig.anthem?.name || 'Anthem MRX 540';
+  sel.appendChild(aOpt);
+  // MDA zones
+  for (let n = 1; n <= MDA_ZONES; n++) {
+    const zoneName = appConfig.zoneNames?.[String(n)] || `Zone ${n}`;
+    const opt = document.createElement('option');
+    opt.value = `mda:${n}`;
+    opt.textContent = `MDA-8 — Zone ${n} (${zoneName})`;
+    sel.appendChild(opt);
+  }
+}
+
+function presetAddEntry() {
+  const sel = document.getElementById('preset-zone-select');
+  const val = sel.value;
+  let entry;
+  if (val === 'anthem') {
+    const s = appState.anthem;
+    entry = { id: ++presetEntrySeq, device: 'anthem', volume: s.volume ?? -30, muted: s.muted ?? false };
+  } else {
+    const zone = parseInt(val.split(':')[1]);
+    const z = appState.mda.zones[zone - 1] || {};
+    entry = { id: ++presetEntrySeq, device: 'mda', zone, volume: z.volume ?? 50, muted: z.muted ?? false };
+  }
+  presetEntries.push(entry);
+  renderPresetEntries();
+}
+
+function presetRemoveEntry(id) {
+  presetEntries = presetEntries.filter(e => e.id !== id);
+  renderPresetEntries();
+}
+
+function renderPresetEntries() {
+  const container = document.getElementById('preset-entries');
+  if (!container) return;
+  container.innerHTML = '';
+  if (!presetEntries.length) return;
+
+  presetEntries.forEach(entry => {
+    const isAnthem = entry.device === 'anthem';
+    const volMin = isAnthem ? -90 : 0;
+    const volMax = isAnthem ? 10 : 100;
+    const volUnit = isAnthem ? 'dB' : '';
+    const zoneName = isAnthem
+      ? (appConfig.anthem?.name || 'Anthem MRX 540')
+      : `Zone ${entry.zone} (${appConfig.zoneNames?.[String(entry.zone)] || `Zone ${entry.zone}`})`;
+
+    const div = document.createElement('div');
+    div.className = 'preset-entry';
+    div.innerHTML = `
+      <div class="preset-entry-header">
+        <span class="preset-entry-label">${isAnthem ? '🔊 ' : ''}${zoneName}</span>
+        <button class="preset-entry-remove" onclick="presetRemoveEntry(${entry.id})" title="Remove">✕</button>
+      </div>
+      <div class="preset-entry-controls">
+        <div class="pe-vol-row">
+          <button class="pe-pm" onclick="presetVolStep(${entry.id}, -1)">−</button>
+          <input type="number" class="pe-vol-input" id="pe-vol-${entry.id}"
+            min="${volMin}" max="${volMax}" step="1" value="${entry.volume}"
+            onchange="presetUpdateVol(${entry.id}, this.value)"
+            onkeydown="if(event.key==='Enter')this.blur()" />
+          <button class="pe-pm" onclick="presetVolStep(${entry.id}, 1)">+</button>
+          <span class="pe-vol-unit">${volUnit}</span>
+        </div>
+        <button class="preset-toggle ${entry.muted ? 'muted' : ''}" id="pe-mut-${entry.id}"
+          onclick="presetToggleMut(${entry.id})">${entry.muted ? 'MUTED' : 'UNMUTED'}</button>
+      </div>
+    `;
+    container.appendChild(div);
+  });
+}
+
+function presetUpdateVol(id, val) {
+  const entry = presetEntries.find(e => e.id === id);
+  if (!entry) return;
+  const min = entry.device === 'anthem' ? -90 : 0;
+  const max = entry.device === 'anthem' ? 10 : 100;
+  const clamped = Math.max(min, Math.min(max, parseInt(val) || 0));
+  entry.volume = clamped;
+  const input = document.getElementById(`pe-vol-${id}`);
+  if (input) input.value = clamped;
+}
+
+function presetVolStep(id, delta) {
+  const entry = presetEntries.find(e => e.id === id);
+  if (!entry) return;
+  const min = entry.device === 'anthem' ? -90 : 0;
+  const max = entry.device === 'anthem' ? 10 : 100;
+  entry.volume = Math.max(min, Math.min(max, entry.volume + delta));
+  const input = document.getElementById(`pe-vol-${id}`);
+  if (input) input.value = entry.volume;
+}
+
+
+function presetToggleMut(id) {
+  const entry = presetEntries.find(e => e.id === id);
+  if (!entry) return;
+  entry.muted = !entry.muted;
+  const btn = document.getElementById(`pe-mut-${id}`);
+  if (btn) {
+    btn.textContent = entry.muted ? 'MUTED' : 'UNMUTED';
+    btn.className = `preset-toggle ${entry.muted ? 'muted' : ''}`;
+  }
+}
+
+function loadPresetForEdit(id) {
+  const preset = (appConfig.presets || []).find(p => p.id === id);
+  if (!preset) return;
+  editingPresetId = id;
+  document.getElementById('preset-name-input').value = preset.name;
+  presetEntries = preset.zones.map(z => ({
+    id: ++presetEntrySeq,
+    device: z.device,
+    zone: z.zone,
+    volume: z.volume,
+    muted: z.muted
+  }));
+  renderPresetEntries();
+  document.getElementById('preset-builder-title').textContent = 'Edit Preset';
+  document.getElementById('preset-cancel-edit').style.display = '';
+  document.getElementById('preset-save-btn').textContent = 'Update Preset';
+  // switch to presets tab and scroll builder into view
+  setTab('presets');
+  document.getElementById('tab-presets').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function presetCancelEdit() {
+  editingPresetId = null;
+  presetEntries = [];
+  renderPresetEntries();
+  document.getElementById('preset-name-input').value = '';
+  document.getElementById('preset-builder-title').textContent = 'Build Preset';
+  document.getElementById('preset-cancel-edit').style.display = 'none';
+  document.getElementById('preset-save-btn').textContent = 'Save Preset';
+}
+
+function saveBuiltPreset() {
+  const nameInput = document.getElementById('preset-name-input');
+  const name = nameInput.value.trim();
+  if (!name) { flashStatus('status-preset-save', 'Enter a preset name', true); return; }
+  if (!presetEntries.length) { flashStatus('status-preset-save', 'Add at least one zone entry', true); return; }
+
+  const zones = presetEntries.map(e => {
+    const z = { device: e.device, muted: e.muted, volume: e.volume };
+    if (e.device === 'mda') z.zone = e.zone;
+    return z;
+  });
+
+  const id = editingPresetId || ('preset_' + Date.now());
+  send({ type: 'savePreset', preset: { id, name, zones } });
+  const msg = editingPresetId ? `Preset "${name}" updated` : `Preset "${name}" saved`;
+  presetCancelEdit();
+  flashStatus('status-preset-save', msg, false);
+}
+
+function deletePreset(id) {
+  send({ type: 'deletePreset', presetId: id });
+}
+
+function saveCustomZone() {
+  const name = document.getElementById('cz-name-input').value.trim();
+  if (!name) { flashStatus('status-cz-save', 'Enter a zone name', true); return; }
+
+  const members = [];
+  for (let n = 1; n <= 8; n++) {
+    if (document.getElementById(`cz-check-${n}`)?.checked) {
+      members.push({ device: 'mda', zone: n });
+    }
+  }
+  if (!members.length) { flashStatus('status-cz-save', 'Select at least one zone', true); return; }
+
+  const id = 'cz_' + Date.now();
+  send({ type: 'saveCustomZone', customZone: { id, name, members } });
+  document.getElementById('cz-name-input').value = '';
+  document.querySelectorAll('[id^=cz-check-]').forEach(c => c.checked = false);
+  flashStatus('status-cz-save', `Custom zone "${name}" created`, false);
+}
+
+function deleteCustomZone(id) {
+  send({ type: 'deleteCustomZone', id });
+}
+
+function flashStatus(elId, msg, isErr) {
+  const el = document.getElementById(elId);
+  el.textContent = msg; el.className = 'save-status ' + (isErr ? 'err' : 'ok');
+  setTimeout(() => { el.textContent = ''; el.className = 'save-status'; }, 4000);
+}
+
+// ── Console ────────────────────────────────────────────────────────────────
+function toggleConsole() {
+  const panel = document.getElementById('console-panel');
+  const btn   = document.getElementById('btn-console');
+  const open  = panel.classList.toggle('open');
+  btn.classList.toggle('active', open);
+  if (open) document.getElementById('console-log').scrollTop = 99999;
+}
+
+function clog(msg, type = 'info') {
+  const el   = document.getElementById('console-log');
+  const line = document.createElement('div');
+  line.className   = type;
+  line.textContent = (type==='tx' ? '▶ TX ' : type==='rx' ? '◀ RX ' : type==='err' ? '✖ ' : '● ') + msg;
+  el.appendChild(line);
+  el.scrollTop = el.scrollHeight;
+  // Trim to 200 lines
+  while (el.children.length > 200) el.removeChild(el.firstChild);
+}
+
+function clearConsole() { document.getElementById('console-log').innerHTML = ''; }
+
+function sendRaw() {
+  const input  = document.getElementById('raw-cmd');
+  const device = document.getElementById('console-device').value;
+  const cmd    = input.value.trim();
+  if (!cmd) return;
+  sendCmd(device, cmd);
+  input.value = '';
+}
+
+// ── Now Playing ────────────────────────────────────────────────────────────
+const NP_BARS = [
+  { max:'34px', dur:'0.70s', dly:'0.00s' },
+  { max:'22px', dur:'1.00s', dly:'0.10s' },
+  { max:'38px', dur:'0.60s', dly:'0.20s' },
+  { max:'18px', dur:'0.85s', dly:'0.05s' },
+  { max:'30px', dur:'0.75s', dly:'0.15s' },
+  { max:'36px', dur:'0.55s', dly:'0.25s' },
+  { max:'24px', dur:'0.90s', dly:'0.08s' },
+  { max:'40px', dur:'0.65s', dly:'0.18s' },
+  { max:'28px', dur:'0.80s', dly:'0.30s' },
+  { max:'36px', dur:'0.58s', dly:'0.12s' },
+  { max:'20px', dur:'0.95s', dly:'0.22s' },
+  { max:'32px', dur:'0.70s', dly:'0.04s' },
+  { max:'38px', dur:'0.62s', dly:'0.28s' },
+  { max:'16px', dur:'1.05s', dly:'0.16s' },
+  { max:'28px', dur:'0.78s', dly:'0.07s' },
+  { max:'22px', dur:'0.88s', dly:'0.20s' },
+];
+
+(function buildVisualizer() {
+  const viz = document.getElementById('np-visualizer');
+  NP_BARS.forEach(b => {
+    const bar = document.createElement('div');
+    bar.className = 'np-bar';
+    bar.style.cssText = `--max:${b.max};--dur:${b.dur};--dly:${b.dly}`;
+    viz.appendChild(bar);
+  });
+})();
+
+function renderNowPlaying(data) {
+  const img         = document.getElementById('np-art-img');
+  const placeholder = document.getElementById('np-art-placeholder');
+  const viz         = document.getElementById('np-visualizer');
+  const track       = document.getElementById('np-track');
+  const artist      = document.getElementById('np-artist');
+  const album       = document.getElementById('np-album');
+
+  if (!data?.track) {
+    img.style.display = 'none';
+    placeholder.style.display = '';
+    track.textContent = artist.textContent = album.textContent = '';
+    viz.classList.remove('playing');
+    return;
+  }
+
+  placeholder.style.display = 'none';
+  img.style.display = 'block';
+  if (data.artworkUrl && img.src !== data.artworkUrl) img.src = data.artworkUrl;
+  track.textContent  = data.track;
+  artist.textContent = data.artist;
+  album.textContent  = data.album;
+  viz.classList.add('playing');
+}
+
+// ── Init ───────────────────────────────────────────────────────────────────
+wsConnect();
+</script>
+<div id="vol-tooltip"></div>
+</body>
+</html>

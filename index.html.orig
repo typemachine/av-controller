@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AV Controller — MRX 540 + MDA 8</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;400;500;600;700&family=Share+Tech+Mono&family=Barlow+Condensed:wght@200;300;400;600&display=swap" />
+<style>
+  /* ── Reset & Variables ─────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg0:      #8b0000;    --bg1:      #0f0f14;
+    --bg2:      #161620;
+    --bg3:      #1e1e2c;
+    --border:   #2a2a3d;
+    --amber:    #e8a838;
+    --amber-dim:#7a5418;
+    --amber-glow:rgba(232,168,56,0.18);
+    --cyan:     #38c8e8;
+    --cyan-dim: #184878;
+    --red:      #e84038;
+    --green:    #38e878;
+    --text1:    #e8e8f0;
+    --text2:    #8888aa;
+    --text3:    #44445a;
+    --mono:     'Share Tech Mono', monospace;
+    --head:     'Rajdhani', sans-serif;
+    --body:     'Barlow Condensed', sans-serif;
+  }
+
+  html { font-size: 14px; }
+
+  body {
+    background: var(--bg0);
+    color: var(--text1);
+    font-family: var(--body);
+    font-weight: 300;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* grain overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 999; opacity: 0.5;
+  }
+
+  /* ── Layout ────────────────────────────────────────────────── */
+  #app { max-width: 1100px; margin: 0 auto; padding: 0 20px 48px; }
+
+  /* ── Header ────────────────────────────────────────────────── */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 22px 0 18px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 28px;
+  }
+
+  .logo { display: flex; align-items: center; gap: 14px; }
+
+  .logo-mark {
+    width: 38px; height: 38px;
+    border: 2px solid var(--amber); border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 12px var(--amber-glow), inset 0 0 8px rgba(232,168,56,0.08);
+    flex-shrink: 0;
+  }
+  .logo-mark svg { width: 20px; height: 20px; fill: var(--amber); }
+
+  .logo-text h1 {
+    font-family: var(--head); font-size: 1.5rem; font-weight: 600;
+    letter-spacing: 0.08em; color: var(--text1); line-height: 1;
+  }
+  .logo-text span { font-family: var(--mono); font-size: 0.7rem; color: var(--text2); letter-spacing: 0.12em; }
+
+  .settings-btn {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 16px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--bg2);
+    font-family: var(--mono); font-size: 0.72rem; color: var(--text2);
+    cursor: pointer; transition: all .2s; letter-spacing: 0.08em;
+  }
+  .settings-btn:hover { border-color: var(--amber-dim); color: var(--text1); }
+  .settings-btn.active { border-color: var(--amber-dim); color: var(--amber); background: var(--amber-glow); }
+  .settings-btn svg { width: 14px; height: 14px; fill: currentColor; opacity: 0.7; }
+
+  .device-status { display: flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 0.72rem; color: var(--text2); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text3); transition: background .3s, box-shadow .3s; flex-shrink: 0; }
+  .dot.connected { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .dot.error     { background: var(--red);   box-shadow: 0 0 6px var(--red); }
+
+  /* ── Config panel ─────────────────────────────────────────── */
+  .config-panel {
+    background: var(--bg1); border: 1px solid var(--border); border-radius: 10px;
+    padding: 20px; margin-bottom: 28px; display: none; animation: slideDown .2s ease;
+  }
+  .config-panel.open { display: block; }
+
+  @keyframes slideDown {
+    from { opacity: 0; transform: translateY(-8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .config-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 600px) { .config-grid { grid-template-columns: 1fr; } }
+
+  .config-device h3 {
+    font-family: var(--head); font-size: 0.95rem; font-weight: 600;
+    letter-spacing: 0.1em; color: var(--amber); margin-bottom: 12px; text-transform: uppercase;
+  }
+
+  .field-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .field-row input {
+    flex: 1; background: var(--bg2); border: 1px solid var(--border); border-radius: 6px;
+    color: var(--text1); font-family: var(--mono); font-size: 0.8rem;
+    padding: 8px 10px; outline: none; transition: border-color .2s;
+  }
+  .field-row input:focus { border-color: var(--amber-dim); }
+  .field-row input::placeholder { color: var(--text3); }
+
+  .field-label {
+    font-family: var(--mono); font-size: 0.65rem; color: var(--text3);
+    text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 4px;
+  }
+
+  /* save status indicator */
+  #config-save-status {
+    font-family: var(--mono); font-size: 0.68rem; color: var(--text3);
+    margin-top: 10px; min-height: 1.2em; transition: color .3s;
+  }
+  #config-save-status.saved { color: var(--green); }
+  #config-save-status.error { color: var(--red); }
+
+  /* ── Section labels ───────────────────────────────────────── */
+  .section-label {
+    font-family: var(--mono); font-size: 0.7rem; color: var(--text3);
+    letter-spacing: 0.15em; text-transform: uppercase;
+    padding-bottom: 8px; border-bottom: 1px solid var(--border);
+    margin-bottom: 20px; display: flex; align-items: center; gap: 10px;
+  }
+  .section-label::after { content: ''; flex: 1; height: 1px; background: linear-gradient(to right, var(--border), transparent); }
+
+  /* ── Anthem section ───────────────────────────────────────── */
+  .anthem-grid { display: grid; grid-template-columns: 280px 1fr; gap: 16px; margin-bottom: 28px; }
+  @media (max-width: 760px) { .anthem-grid { grid-template-columns: 1fr; } }
+
+  /* ── Cards ─────────────────────────────────────────────────── */
+  .card {
+    background: var(--bg1); border: 1px solid var(--border);
+    border-radius: 10px; padding: 20px; position: relative; overflow: hidden;
+  }
+  .card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--amber-dim), transparent); opacity: 0.6;
+  }
+
+  .card-title {
+    font-family: var(--head); font-size: 0.8rem; font-weight: 600;
+    letter-spacing: 0.14em; text-transform: uppercase; color: var(--text2);
+    margin-bottom: 16px; display: flex; align-items: center; gap: 8px;
+  }
+  .card-title svg { width: 14px; height: 14px; opacity: 0.7; }
+
+  /* ── Power / Mute buttons ─────────────────────────────────── */
+  .control-row { display: flex; gap: 10px; }
+
+  .ctrl-btn {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 8px; padding: 16px 10px; background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--text2); font-family: var(--head); font-size: 0.8rem;
+    font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+    cursor: pointer; transition: all .18s; position: relative; overflow: hidden;
+  }
+  .ctrl-btn svg { width: 22px; height: 22px; }
+  .ctrl-btn:hover { border-color: var(--amber-dim); color: var(--text1); }
+  .ctrl-btn:active { transform: scale(0.97); }
+  .ctrl-btn.active-green { background: rgba(56,232,120,0.08); border-color: rgba(56,232,120,0.35); color: var(--green); box-shadow: 0 0 16px rgba(56,232,120,0.1); }
+  .ctrl-btn.active-amber { background: var(--amber-glow); border-color: var(--amber-dim); color: var(--amber); box-shadow: 0 0 16px var(--amber-glow); }
+  .ctrl-btn.active-red   { background: rgba(232,64,56,0.08); border-color: rgba(232,64,56,0.35); color: var(--red); box-shadow: 0 0 16px rgba(232,64,56,0.1); }
+
+  /* ── Volume entry row (±buttons + text input) ────────────── */
+  .vol-entry-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .vol-pm-btn {
+    width: 48px; height: 48px; flex-shrink: 0;
+    background: var(--bg2); border: 1px solid var(--border); border-radius: 8px;
+    color: var(--text2); font-size: 1.6rem; line-height: 1; cursor: pointer;
+    transition: all .15s; display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); user-select: none;
+  }
+  .vol-pm-btn:hover  { border-color: var(--amber-dim); color: var(--amber); }
+  .vol-pm-btn:active { transform: scale(0.93); }
+
+  .vol-text-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .vol-text-input {
+    width: 100%; background: transparent; border: none;
+    border-bottom: 2px solid var(--amber-dim); color: var(--amber);
+    font-family: var(--mono); font-size: 2.6rem; font-weight: 400;
+    text-align: center; outline: none; text-shadow: 0 0 18px var(--amber-glow);
+    letter-spacing: -0.02em; padding: 0 4px 2px; transition: border-color .2s;
+    -moz-appearance: textfield;
+  }
+  .vol-text-input::-webkit-inner-spin-button,
+  .vol-text-input::-webkit-outer-spin-button { -webkit-appearance: none; }
+  .vol-text-input:focus { border-bottom-color: var(--amber); }
+  .vol-text-unit { font-family: var(--mono); font-size: 0.7rem; color: var(--text2); letter-spacing: 0.1em; }
+
+  /* zone variant — cyan */
+  .vol-text-input.cyan-vol { color: var(--cyan); border-bottom-color: var(--cyan-dim); text-shadow: 0 0 16px rgba(56,200,232,0.25); }
+  .vol-text-input.cyan-vol:focus { border-bottom-color: var(--cyan); }
+  .vol-pm-btn.cyan-pm:hover { border-color: var(--cyan-dim); color: var(--cyan); }
+
+  .vol-slider-wrap { margin-top: 4px; position: relative; }
+
+  input[type=range] {
+    -webkit-appearance: none; width: 100%; height: 4px;
+    background: var(--bg3); border-radius: 2px; outline: none; cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--amber); box-shadow: 0 0 8px var(--amber-glow);
+    cursor: pointer; transition: transform .15s;
+  }
+  input[type=range]::-webkit-slider-thumb:active { transform: scale(1.3); }
+
+  .vol-ticks { display: flex; justify-content: space-between; margin-top: 5px; }
+  .vol-ticks span { font-family: var(--mono); font-size: 0.6rem; color: var(--text3); }
+
+  .vol-steppers { display: flex; gap: 8px; margin-top: 14px; }
+  .vol-step {
+    flex: 1; background: var(--bg2); border: 1px solid var(--border); border-radius: 6px;
+    color: var(--text2); font-family: var(--mono); font-size: 0.85rem;
+    padding: 8px; cursor: pointer; transition: all .15s; text-align: center;
+  }
+  .vol-step:hover { border-color: var(--amber-dim); color: var(--amber); }
+
+  /* ── Input selector — dropdown ────────────────────────────── */
+  .inp-select {
+    width: 100%; background: var(--bg2); border: 1px solid var(--border); border-radius: 8px;
+    color: var(--text1); font-family: var(--mono); font-size: 0.85rem;
+    padding: 12px 14px; outline: none; cursor: pointer; transition: border-color .2s;
+    appearance: none; -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%238888aa' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 14px center; padding-right: 36px;
+  }
+  .inp-select:focus { border-color: var(--amber-dim); }
+  .inp-select option { background: var(--bg2); color: var(--text1); }
+
+  /* ── MDA 8 Zones ──────────────────────────────────────────── */
+  .zones-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+  @media (max-width: 600px) { .zones-grid { grid-template-columns: 1fr; } }
+
+  .zone-card {
+    background: var(--bg1); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px; transition: border-color .2s; position: relative; overflow: hidden;
+  }
+  .zone-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--cyan-dim), transparent); opacity: 0.5;
+  }
+  .zone-card.powered::before { opacity: 1; }
+
+  .zone-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .zone-name { font-family: var(--head); font-size: 1.05rem; font-weight: 600; letter-spacing: 0.1em; color: var(--text1); }
+  .zone-ch   { font-family: var(--mono); font-size: 0.6rem; color: var(--text3); }
+
+  .zone-controls { display: flex; gap: 7px; margin-top: 10px; }
+  .zone-btn {
+    flex: 1; background: var(--bg2); border: 1px solid var(--border); border-radius: 6px;
+    color: var(--text2); font-family: var(--head); font-size: 0.72rem; font-weight: 600;
+    letter-spacing: 0.1em; text-transform: uppercase; padding: 7px 4px;
+    cursor: pointer; transition: all .15s; text-align: center;
+  }
+  .zone-btn:hover { color: var(--text1); border-color: var(--cyan-dim); }
+  .zone-btn.on-green { background: rgba(56,232,120,0.07); border-color: rgba(56,232,120,0.3); color: var(--green); }
+  .zone-btn.on-red   { background: rgba(232,64,56,0.07);  border-color: rgba(232,64,56,0.3);  color: var(--red); }
+
+  .zone-bulk { display: flex; gap: 10px; margin-bottom: 28px; }
+  .bulk-btn {
+    flex: 1; background: var(--bg1); border: 1px solid var(--border); border-radius: 8px;
+    color: var(--text2); font-family: var(--head); font-size: 0.85rem; font-weight: 600;
+    letter-spacing: 0.1em; text-transform: uppercase; padding: 12px; cursor: pointer; transition: all .18s;
+  }
+  .bulk-btn:hover { color: var(--text1); }
+  .bulk-btn.mute-all:hover   { border-color: rgba(232,64,56,0.4);  color: var(--red); }
+  .bulk-btn.unmute-all:hover { border-color: rgba(56,200,232,0.4); color: var(--cyan); }
+
+  /* ── Raw console ──────────────────────────────────────────── */
+  .console-wrap { background: var(--bg1); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin-bottom: 28px; }
+  .console-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--bg2); }
+  .console-header span { font-family: var(--mono); font-size: 0.72rem; color: var(--text3); letter-spacing: 0.1em; text-transform: uppercase; }
+  .console-clear { font-family: var(--mono); font-size: 0.65rem; color: var(--text3); background: none; border: none; cursor: pointer; transition: color .15s; }
+  .console-clear:hover { color: var(--red); }
+  #console-log { font-family: var(--mono); font-size: 0.72rem; color: var(--text2); padding: 12px 16px; min-height: 60px; max-height: 160px; overflow-y: auto; line-height: 1.8; }
+  #console-log .tx   { color: var(--amber); }
+  #console-log .rx   { color: var(--green); }
+  #console-log .err  { color: var(--red); }
+  #console-log .info { color: var(--cyan); }
+  .console-input-row { display: flex; border-top: 1px solid var(--border); }
+  #raw-cmd { flex: 1; background: var(--bg2); border: none; color: var(--text1); font-family: var(--mono); font-size: 0.78rem; padding: 10px 14px; outline: none; }
+  #raw-cmd::placeholder { color: var(--text3); }
+  .console-send { background: var(--amber-glow); border: none; border-left: 1px solid var(--border); color: var(--amber); font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.1em; padding: 10px 18px; cursor: pointer; transition: background .15s; }
+  .console-send:hover { background: rgba(232,168,56,0.25); }
+
+  /* ── Notice ───────────────────────────────────────────────── */
+  .notice { background: rgba(56,200,232,0.06); border: 1px solid rgba(56,200,232,0.2); border-radius: 8px; padding: 12px 16px; font-family: var(--mono); font-size: 0.72rem; color: var(--cyan); line-height: 1.7; margin-bottom: 28px; }
+  .notice strong { color: var(--text1); }
+
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+  .card, .zone-card, .notice { animation: fadeIn .4s ease both; }
+  .card:nth-child(2) { animation-delay: .06s; }
+  .card:nth-child(3) { animation-delay: .12s; }
+  .zone-card:nth-child(1) { animation-delay: .06s; }
+  .zone-card:nth-child(2) { animation-delay: .12s; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="logo-mark">
+        <svg viewBox="0 0 24 24"><path d="M12 3C7 3 3 7 3 12s4 9 9 9 9-4 9-9-4-9-9-9zm0 16a7 7 0 110-14 7 7 0 010 14zm0-11a4 4 0 100 8 4 4 0 000-8zm0 6a2 2 0 110-4 2 2 0 010 4z"/></svg>
+      </div>
+      <div class="logo-text">
+        <h1>AV CONTROLLER</h1>
+        <span>MRX 540 + MDA 8 — TCP BRIDGE</span>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button class="settings-btn" id="console-pill" onclick="toggleConsole()">
+        <svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:currentColor;opacity:0.7"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V6h16v12zM6 10h2v2H6zm0 4h8v2H6zm10 0h2v2h-2zm-6-4h8v2h-8z"/></svg>
+        CONSOLE
+      </button>
+      <button class="settings-btn" onclick="toggleConfig()">
+        <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+        SETTINGS
+      </button>
+    </div>
+  </header>
+
+  <!-- Raw Console (toggled) -->
+  <div class="console-wrap" id="console-wrap" style="display:none;margin-bottom:28px">
+    <div class="console-header">
+      <span>RAW COMMAND CONSOLE</span>
+      <button class="console-clear" onclick="clearConsole()">CLEAR</button>
+    </div>
+    <div id="console-log"></div>
+    <div class="console-input-row">
+      <input id="raw-cmd" type="text" placeholder="e.g.  Z1VOL-25;  or  IDN?" onkeydown="rawCmdKey(event)" />
+      <button class="console-send" onclick="sendRaw()">SEND</button>
+    </div>
+  </div>
+
+  <!-- Config panel -->
+  <div class="config-panel" id="config-panel">
+    <div class="config-grid">
+      <div class="config-device">
+        <h3 style="display:flex;align-items:center;gap:10px">
+          Anthem MRX 540
+          <span class="device-status"><span class="dot" id="dot-anthem"></span><span id="dot-anthem-label">Disconnected</span></span>
+        </h3>
+        <div class="field-label">Device IP Address</div>
+        <div class="field-row">
+          <input type="text" id="anthem-ip" placeholder="192.168.1.100" value="192.168.1.100"/>
+        </div>
+        <div class="field-label">TCP Port</div>
+        <div class="field-row">
+          <input type="text" id="anthem-port" placeholder="14999" value="14999"/>
+        </div>
+        <button class="bulk-btn" style="margin-top:8px;width:100%" onclick="connectDevice('anthem')">Connect MRX 540</button>
+      </div>
+      <div class="config-device">
+        <h3 style="display:flex;align-items:center;gap:10px">
+          Martin Logan MDA 8
+          <span class="device-status"><span class="dot" id="dot-mda"></span><span id="dot-mda-label">Disconnected</span></span>
+        </h3>
+        <div class="field-label">Device IP Address</div>
+        <div class="field-row">
+          <input type="text" id="mda-ip" placeholder="192.168.1.216" value="192.168.1.216"/>
+        </div>
+        <div class="field-label">TCP Port</div>
+        <div class="field-row">
+          <input type="text" id="mda-port" placeholder="14999" value="14999"/>
+        </div>
+        <button class="bulk-btn" style="margin-top:8px;width:100%" onclick="connectDevice('mda')">Connect MDA 8</button>
+      </div>
+    </div>
+    <div id="config-save-status"></div>
+    <div style="margin-top:8px; font-family:var(--mono); font-size:0.68rem; color:var(--text3); line-height:1.7">
+      ⚠ IP settings are saved automatically when you connect a device. All devices on the network will use the saved IPs on next page load.
+    </div>
+  </div>
+
+  <!-- Bridge notice — replaced once config loads -->
+  <div class="notice" id="bridge-notice">
+    <strong>Loading…</strong> — Fetching saved device settings from the Pi.
+  </div>
+
+  <!-- Anthem MRX 540 -->
+  <div class="section-label">ANTHEM MRX 540 — ZONE 1</div>
+
+  <div class="anthem-grid">
+    <!-- Left: power, volume -->
+    <div>
+      <div class="card" style="margin-bottom:14px">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z"/></svg>
+          POWER
+        </div>
+        <div class="control-row">
+          <button class="ctrl-btn" id="btn-power" onclick="anthemTogglePower()">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z"/></svg>
+            <span id="lbl-power">STANDBY</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>
+          VOLUME
+        </div>
+        <div class="vol-entry-row">
+          <button class="vol-pm-btn" onclick="anthemVolStep(-1)" title="−1 dB">−</button>
+          <div class="vol-text-wrap">
+            <input class="vol-text-input" id="vol-value" type="number" inputmode="numeric"
+              min="-90" max="0" value="-30"
+              onchange="anthemVolFromInput(this.value)"
+              onkeydown="if(event.key==='Enter')this.blur()" />
+            <span class="vol-text-unit">dB</span>
+          </div>
+          <button class="vol-pm-btn" onclick="anthemVolStep(1)" title="+1 dB">+</button>
+        </div>
+        <div class="vol-slider-wrap">
+          <input type="range" id="vol-slider" min="-90" max="0" step="0.5" value="-30"
+            oninput="anthemVolChange(this.value)" onchange="anthemVolSend(this.value)" />
+          <div class="vol-ticks">
+            <span>-90</span><span>-60</span><span>-30</span><span>0</span>
+          </div>
+        </div>
+        <div class="vol-steppers">
+          <button class="vol-step" onclick="anthemVolStep(-10)">−10</button>
+          <button class="vol-step" onclick="anthemVolStep(-5)">−5</button>
+          <button class="vol-step" onclick="anthemVolStep(-2)">−2</button>
+          <button class="vol-step" onclick="anthemVolStep(2)">+2</button>
+          <button class="vol-step" onclick="anthemVolStep(5)">+5</button>
+        </div>
+        <div style="margin-top:14px">
+          <button class="ctrl-btn" id="btn-mute" onclick="anthemToggleMute()" style="width:100%;flex-direction:row;gap:10px;padding:12px 16px">
+            <svg viewBox="0 0 24 24" fill="currentColor" id="icon-mute" style="width:20px;height:20px"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+            <span id="lbl-mute">MUTE</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: input selector -->
+    <div class="card">
+      <div class="card-title">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V6h16v12z"/></svg>
+        INPUT SELECT — ZONE 1
+      </div>
+      <select class="inp-select" id="input-select" onchange="anthemSelectInput(this.value)">
+        <!-- populated by JS -->
+      </select>
+    </div>
+  </div>
+
+  <!-- Martin Logan MDA 8 -->
+  <div class="section-label">MARTIN LOGAN MDA 8 — ZONE AMPLIFIERS</div>
+
+  <div class="zones-grid" id="zones-grid">
+    <!-- populated by JS -->
+  </div>
+
+  <div class="zone-bulk">
+    <button class="bulk-btn mute-all"   onclick="mdaMuteAll()">⊗ Mute All Zones</button>
+    <button class="bulk-btn unmute-all" onclick="mdaUnmuteAll()">⊕ Unmute All Zones</button>
+    <button class="bulk-btn" onclick="mdaPowerAll(true)"  style="border-color:rgba(56,232,120,0.2)">Power All On</button>
+    <button class="bulk-btn" onclick="mdaPowerAll(false)" style="border-color:rgba(232,64,56,0.2)">Power All Off</button>
+  </div>
+
+</div><!-- /app -->
+
+<script>
+// ── State ──────────────────────────────────────────────────────
+const state = {
+  anthem: { ws: null, connected: false, power: false, muted: false, volume: -30, input: 1 },
+  mda:    { ws: null, connected: false,
+            zones: [1,2,3,4].map(n => ({ number: n, volume: -30, muted: false, powered: true })) }
+};
+
+const ANTHEM_INPUTS = {
+  1:'HDMI 1', 2:'HDMI 2', 3:'HDMI 3', 4:'HDMI 4',
+  5:'HDMI 5', 6:'HDMI 6', 7:'HDMI 7', 8:'eARC',
+  9:'Streaming', 10:'Bluetooth', 11:'Optical 1', 12:'Coax 1', 13:'Analog 1'
+};
+
+const MDA_VISIBLE_ZONES = [
+  { number: 1, name: 'Kitchen', channels: '1 & 2' },
+  { number: 3, name: 'Deck',    channels: '5 & 6' },
+];
+
+// ── Bridge URL — auto-derived from current page host ───────────
+// This means the same index.html works from any device on the network
+// without needing to hardcode the Pi's IP inside the file.
+const BRIDGE_HOST = window.location.hostname;
+const BRIDGE_URL  = `ws://${BRIDGE_HOST}:8765`;
+const CONFIG_API  = `http://${BRIDGE_HOST}:8765/config`;
+
+// ── Config persistence ─────────────────────────────────────────
+// On page load: fetch saved IPs from the Pi and pre-fill the fields.
+// On connect:   save the current IP fields back to the Pi so all
+//               devices see the same values next time.
+
+async function loadSavedConfig() {
+  try {
+    const r   = await fetch(CONFIG_API);
+    const cfg = await r.json();
+    document.getElementById('anthem-ip').value   = cfg.anthem.host;
+    document.getElementById('anthem-port').value = cfg.anthem.port;
+    document.getElementById('mda-ip').value      = cfg.mda.host;
+    document.getElementById('mda-port').value    = cfg.mda.port;
+    document.getElementById('bridge-notice').style.display = 'none';
+    log(`Saved config loaded — Anthem: ${cfg.anthem.host}, MDA: ${cfg.mda.host}`, 'info');
+    // Auto-connect both devices
+    connectDevice('anthem');
+    connectDevice('mda');
+  } catch (e) {
+    document.getElementById('bridge-notice').innerHTML =
+      '<strong>Bridge not reachable</strong> — Make sure the Pi is on and bridge.js is running, then refresh.';
+    log('Could not load saved config from bridge.', 'err');
+  }
+}
+
+async function saveConfig() {
+  const cfg = {
+    anthem: {
+      host: document.getElementById('anthem-ip').value.trim(),
+      port: parseInt(document.getElementById('anthem-port').value) || 14999
+    },
+    mda: {
+      host: document.getElementById('mda-ip').value.trim(),
+      port: parseInt(document.getElementById('mda-port').value) || 14999
+    }
+  };
+  const statusEl = document.getElementById('config-save-status');
+  try {
+    await fetch(CONFIG_API, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify(cfg)
+    });
+    statusEl.textContent = '✓ Settings saved — all devices will use these IPs on next page load.';
+    statusEl.className   = 'saved';
+    setTimeout(() => { statusEl.textContent = ''; statusEl.className = ''; }, 4000);
+  } catch (e) {
+    statusEl.textContent = '✖ Could not save settings to bridge.';
+    statusEl.className   = 'error';
+  }
+}
+
+// ── Device connection ──────────────────────────────────────────
+function connectDevice(device) {
+  const s = state[device];
+  if (s.ws) s.ws.close();
+
+  const ip   = device === 'anthem'
+    ? document.getElementById('anthem-ip').value.trim()
+    : document.getElementById('mda-ip').value.trim();
+  const port = device === 'anthem'
+    ? parseInt(document.getElementById('anthem-port').value) || 14999
+    : parseInt(document.getElementById('mda-port').value)   || 14999;
+
+  log(`Connecting to ${device.toUpperCase()} at ${ip}:${port} via bridge…`, 'info');
+
+  const ws = new WebSocket(`${BRIDGE_URL}?device=${device}&host=${ip}&port=${port}`);
+  s.ws = ws;
+
+  ws.onopen = () => {
+    s.connected = true;
+    updatePill(device, 'connected');
+    log(`${device.toUpperCase()} connected`, 'info');
+    // Save IPs so every other device gets them on next page load
+    saveConfig();
+    if (device === 'anthem') {
+      sendCmd('anthem', 'IDN?');
+      sendCmd('anthem', 'Z1POW?');
+      sendCmd('anthem', 'Z1VOL?');
+      sendCmd('anthem', 'Z1MUT?');
+      sendCmd('anthem', 'Z1INP?');
+    } else {
+      for (let z = 1; z <= 4; z++) {
+        sendCmd('mda', `Z${z}POW?`);
+        sendCmd('mda', `Z${z}VOL?`);
+        sendCmd('mda', `Z${z}MUT?`);
+      }
+    }
+  };
+
+  ws.onclose = () => {
+    s.connected = false; s.ws = null;
+    updatePill(device, '');
+    log(`${device.toUpperCase()} disconnected`, 'err');
+  };
+
+  ws.onerror = () => {
+    s.connected = false;
+    updatePill(device, 'error');
+    log(`${device.toUpperCase()} bridge error — is bridge.js running?`, 'err');
+  };
+
+  ws.onmessage = (ev) => {
+    try {
+      const msg = JSON.parse(ev.data);
+      parseResponse(device, msg.data || ev.data);
+    } catch { parseResponse(device, ev.data); }
+  };
+}
+
+function sendCmd(device, cmd) {
+  const s   = state[device];
+  const raw = cmd.endsWith(';') ? cmd : cmd + ';';
+  if (s.ws && s.ws.readyState === WebSocket.OPEN) {
+    s.ws.send(JSON.stringify({ device, command: raw }));
+    log(raw, 'tx');
+  } else {
+    log(`[${device.toUpperCase()} not connected] ${raw}`, 'err');
+  }
+}
+
+// ── Response parser ────────────────────────────────────────────
+function parseResponse(device, raw) {
+  log(raw, 'rx');
+  raw.split(';').forEach(token => {
+    token = token.trim(); if (!token) return;
+    if (device === 'anthem') {
+      const volM = token.match(/^Z1VOL(-?\d+(?:\.\d+)?)$/);
+      if (volM) { state.anthem.volume = parseFloat(volM[1]); refreshAnthemUI(); }
+      const mutM = token.match(/^Z1MUT(\d)$/);
+      if (mutM) { state.anthem.muted = mutM[1] === '1'; refreshAnthemUI(); }
+      const powM = token.match(/^Z1POW(\d)$/);
+      if (powM) { state.anthem.power = powM[1] === '1'; refreshAnthemUI(); }
+      const inpM = token.match(/^Z1INP(\d+)$/);
+      if (inpM) { state.anthem.input = parseInt(inpM[1]); refreshAnthemUI(); }
+    } else {
+      for (let z = 1; z <= 4; z++) {
+        const volM = token.match(new RegExp(`^Z${z}VOL(\\d+(?:\\.\\d+)?)$`));
+        if (volM) { state.mda.zones[z-1].volume = parseFloat(volM[1]); refreshMDAUI(); }
+        const mutM = token.match(new RegExp(`^Z${z}MUT(\\d)$`));
+        if (mutM) { state.mda.zones[z-1].muted = mutM[1] === '1'; refreshMDAUI(); }
+        const powM = token.match(new RegExp(`^Z${z}POW(\\d)$`));
+        if (powM) { state.mda.zones[z-1].powered = powM[1] === '1'; refreshMDAUI(); }
+      }
+    }
+  });
+}
+
+// ── Anthem UI ─────────────────────────────────────────────────
+function buildAnthemInputs() {
+  const sel = document.getElementById('input-select');
+  sel.innerHTML = '';
+  for (const [idx, label] of Object.entries(ANTHEM_INPUTS)) {
+    const opt = document.createElement('option');
+    opt.value = idx; opt.textContent = label;
+    sel.appendChild(opt);
+  }
+}
+
+function anthemSelectInput(idx) {
+  state.anthem.input = parseInt(idx);
+  sendCmd('anthem', `Z1INP${idx}`);
+}
+
+function refreshAnthemUI() {
+  const s = state.anthem;
+  const volInput = document.getElementById('vol-value');
+  if (document.activeElement !== volInput) volInput.value = s.volume;
+  document.getElementById('vol-slider').value = s.volume;
+
+  const bPow = document.getElementById('btn-power');
+  bPow.querySelector('span').textContent = s.power ? 'POWERED' : 'STANDBY';
+  bPow.className = 'ctrl-btn ' + (s.power ? 'active-green' : '');
+
+  const bMut = document.getElementById('btn-mute');
+  bMut.querySelector('span').textContent = s.muted ? 'MUTED' : 'MUTE';
+  bMut.className = 'ctrl-btn ' + (s.muted ? 'active-red' : '');
+  document.getElementById('icon-mute').innerHTML = s.muted
+    ? '<path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>'
+    : '<path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>';
+
+  const sel = document.getElementById('input-select');
+  if (sel) sel.value = s.input;
+}
+
+function anthemTogglePower() { state.anthem.power = !state.anthem.power; sendCmd('anthem', `Z1POW${state.anthem.power?1:0}`); refreshAnthemUI(); }
+function anthemToggleMute()  { state.anthem.muted = !state.anthem.muted; sendCmd('anthem', `Z1MUT${state.anthem.muted?1:0}`); refreshAnthemUI(); }
+function anthemVolChange(v)  { state.anthem.volume = parseFloat(v); const i = document.getElementById('vol-value'); if (document.activeElement !== i) i.value = Math.round(parseFloat(v)); }
+function anthemVolSend(v)    { sendCmd('anthem', `Z1VOL${Math.round(parseFloat(v))}`); }
+function anthemVolFromInput(v) { const c = Math.max(-90, Math.min(0, parseInt(v)||0)); state.anthem.volume = c; document.getElementById('vol-value').value = c; document.getElementById('vol-slider').value = c; sendCmd('anthem', `Z1VOL${c}`); }
+function anthemVolStep(delta){ const v = Math.max(-90, Math.min(0, state.anthem.volume + delta)); state.anthem.volume = v; document.getElementById('vol-slider').value = v; document.getElementById('vol-value').value = v; sendCmd('anthem', `Z1VOL${v}`); }
+
+// ── MDA 8 UI ──────────────────────────────────────────────────
+function buildMDAZones() {
+  const grid = document.getElementById('zones-grid');
+  grid.innerHTML = '';
+  MDA_VISIBLE_ZONES.forEach(def => {
+    const z = state.mda.zones[def.number - 1];
+    const card = document.createElement('div');
+    card.className = 'zone-card';
+    card.id = `zone-card-${def.number}`;
+    card.innerHTML = `
+      <div class="zone-header">
+        <div>
+          <div class="zone-name">${def.name}</div>
+          <div class="zone-ch">Zone ${def.number} · Ch ${def.channels}</div>
+        </div>
+        <button class="zone-btn" id="z${def.number}-pow" onclick="mdaTogglePower(${def.number})" style="width:56px">PWR</button>
+      </div>
+      <div class="vol-entry-row">
+        <button class="vol-pm-btn cyan-pm" onclick="mdaVolStep(${def.number}, -1)">−</button>
+        <div class="vol-text-wrap">
+        <input class="vol-text-input cyan-vol" id="z${def.number}-vol" type="number" inputmode="numeric"
+            min="-90" max="0" value="${z.volume}"
+            onchange="mdaVolFromInput(${def.number}, this.value)"
+            onkeydown="if(event.key==='Enter')this.blur()" />
+          <span class="vol-text-unit">dB</span>
+        </div>
+        <button class="vol-pm-btn cyan-pm" onclick="mdaVolStep(${def.number}, 1)">+</button>
+      </div>
+      <input type="range" id="z${def.number}-slider" min="-90" max="0" step="1" value="${z.volume}"
+        oninput="mdaVolChange(${def.number}, this.value)"
+        onchange="mdaVolSend(${def.number}, this.value)" style="width:100%"/>
+      <div class="vol-ticks" style="margin-top:4px;margin-bottom:10px">
+        <span style="font-family:var(--mono);font-size:.6rem;color:var(--text3)">-90</span>
+        <span style="font-family:var(--mono);font-size:.6rem;color:var(--text3)">-45</span>
+        <span style="font-family:var(--mono);font-size:.6rem;color:var(--text3)">0</span>
+      </div>
+      <div class="vol-steppers">
+        <button class="vol-step" onclick="mdaVolStep(${def.number}, -10)">−10</button>
+        <button class="vol-step" onclick="mdaVolStep(${def.number}, -5)">−5</button>
+        <button class="vol-step" onclick="mdaVolStep(${def.number}, -2)">−2</button>
+        <button class="vol-step" onclick="mdaVolStep(${def.number}, 2)">+2</button>
+        <button class="vol-step" onclick="mdaVolStep(${def.number}, 5)">+5</button>
+      </div>
+      <button class="ctrl-btn" id="z${def.number}-mut" onclick="mdaToggleMute(${def.number})"
+        style="width:100%;flex-direction:row;gap:10px;padding:10px 16px">
+        <svg viewBox="0 0 24 24" fill="currentColor" style="width:18px;height:18px"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>
+        <span id="z${def.number}-mut-label">MUTE</span>
+      </button>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function refreshMDAUI() {
+  MDA_VISIBLE_ZONES.forEach(def => {
+    const z      = state.mda.zones[def.number - 1];
+    const volEl  = document.getElementById(`z${def.number}-vol`);
+    const slider = document.getElementById(`z${def.number}-slider`);
+    const powBtn = document.getElementById(`z${def.number}-pow`);
+    const mutBtn = document.getElementById(`z${def.number}-mut`);
+    const mutLbl = document.getElementById(`z${def.number}-mut-label`);
+    const card   = document.getElementById(`zone-card-${def.number}`);
+    if (!volEl) return;
+    if (document.activeElement !== volEl) volEl.value = z.volume;
+    slider.value = z.volume;
+    powBtn.textContent = z.powered ? 'ON' : 'OFF';
+    powBtn.className   = 'zone-btn ' + (z.powered ? 'on-green' : 'on-red');
+    mutLbl.textContent = z.muted ? 'MUTED' : 'MUTE';
+    mutBtn.className   = 'ctrl-btn ' + (z.muted ? 'active-red' : '');
+    if (z.powered) card.classList.add('powered'); else card.classList.remove('powered');
+  });
+}
+
+function mdaVolChange(zn, v)    { state.mda.zones[zn-1].volume = parseInt(v); const el = document.getElementById(`z${zn}-vol`); if (el && document.activeElement !== el) el.value = v; }
+function mdaVolSend(zn, v)      { sendCmd('mda', `Z${zn}VOL${v}`); }
+function mdaVolFromInput(zn, v) {
+  const parsed = parseFloat(v);
+  // Don't send if empty or just a minus sign (still typing)
+  if (v === '' || v === '-' || isNaN(parsed)) return;
+  const c = Math.max(-90, Math.min(0, parsed));
+  state.mda.zones[zn-1].volume = c;
+  document.getElementById(`z${zn}-vol`).value = c;
+  document.getElementById(`z${zn}-slider`).value = c;
+  sendCmd('mda', `Z${zn}VOL${c}`);
+}
+function mdaVolStep(zn, delta)  { const z = state.mda.zones[zn-1]; const v = Math.max(-90, Math.min(0, z.volume + delta)); z.volume = v; document.getElementById(`z${zn}-vol`).value = v; document.getElementById(`z${zn}-slider`).value = v; sendCmd('mda', `Z${zn}VOL${v}`); }
+function mdaTogglePower(zn)     { const z = state.mda.zones[zn-1]; z.powered = !z.powered; sendCmd('mda', `Z${zn}POW${z.powered?1:0}`); refreshMDAUI(); }
+function mdaToggleMute(zn)      { const z = state.mda.zones[zn-1]; z.muted   = !z.muted;   sendCmd('mda', `Z${zn}MUT${z.muted?1:0}`);   refreshMDAUI(); }
+function mdaMuteAll()           { MDA_VISIBLE_ZONES.forEach(d => { state.mda.zones[d.number-1].muted   = true;  sendCmd('mda', `Z${d.number}MUT1`); }); refreshMDAUI(); }
+function mdaUnmuteAll()         { MDA_VISIBLE_ZONES.forEach(d => { state.mda.zones[d.number-1].muted   = false; sendCmd('mda', `Z${d.number}MUT0`); }); refreshMDAUI(); }
+function mdaPowerAll(on)        { MDA_VISIBLE_ZONES.forEach(d => { state.mda.zones[d.number-1].powered = on;    sendCmd('mda', `Z${d.number}POW${on?1:0}`); }); refreshMDAUI(); }
+
+// ── Console ────────────────────────────────────────────────────
+function log(msg, type='info') {
+  const el = document.getElementById('console-log');
+  const line = document.createElement('div');
+  line.className   = type;
+  line.textContent = (type==='tx' ? '▶ TX ' : type==='rx' ? '◀ RX ' : type==='err' ? '✖ ' : '● ') + msg;
+  el.appendChild(line);
+  el.scrollTop = el.scrollHeight;
+}
+function clearConsole() { document.getElementById('console-log').innerHTML = ''; }
+function sendRaw() {
+  const inp = document.getElementById('raw-cmd');
+  const cmd = inp.value.trim(); if (!cmd) return;
+  const device = state.anthem.connected ? 'anthem' : (state.mda.connected ? 'mda' : 'anthem');
+  sendCmd(device, cmd); inp.value = '';
+}
+function rawCmdKey(e) { if (e.key === 'Enter') sendRaw(); }
+
+function toggleConfig()  { document.getElementById('config-panel').classList.toggle('open'); }
+function toggleConsole() {
+  const wrap = document.getElementById('console-wrap');
+  const pill = document.getElementById('console-pill');
+  const open = wrap.style.display !== 'none';
+  wrap.style.display = open ? 'none' : 'block';
+  pill.classList.toggle('active', !open);
+  if (!open) document.getElementById('console-log').scrollTop = document.getElementById('console-log').scrollHeight;
+}
+
+function updatePill(device, cls) {
+  const dot   = document.getElementById(`dot-${device}`);
+  const label = document.getElementById(`dot-${device}-label`);
+  if (!dot) return;
+  dot.className     = 'dot ' + cls;
+  label.textContent = cls==='connected' ? 'Connected' : cls==='error' ? 'Error' : 'Disconnected';
+  label.style.color = cls==='connected' ? 'var(--green)' : cls==='error' ? 'var(--red)' : 'var(--text3)';
+}
+
+// ── Init ───────────────────────────────────────────────────────
+buildAnthemInputs();
+buildMDAZones();
+refreshAnthemUI();
+refreshMDAUI();
+loadSavedConfig(); // fetch saved IPs from Pi on every page load
+</script>
+</body>
+</html>
